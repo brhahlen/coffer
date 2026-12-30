@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: coffer-dev-db
+    environment:
+      POSTGRES_USER: coffer
+      POSTGRES_PASSWORD: coffer
+      POSTGRES_DB: coffer
+    ports:
+      - "5432:5432"
+    volumes:
+      - coffer_dev_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U coffer -d coffer"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  coffer_dev_pgdata:

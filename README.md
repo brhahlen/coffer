@@ -12,19 +12,44 @@ A self-hosted personal and household finance application — designed as a priva
 
 ## Tech Stack
 
-* **App:** Next.js (App Router, TypeScript), Tailwind CSS, shadcn/ui, Recharts, `next-intl`
-* **Database:** PostgreSQL + Drizzle ORM (integer minor units / cents for all monetary amounts)
+* **App:** Next.js 15 (App Router, TypeScript), Tailwind CSS, shadcn/ui, `next-intl`
+* **Database:** PostgreSQL 18 + Drizzle ORM (integer minor units / cents in `BIGINT`)
 * **Auth:** Authentik OIDC (`AUTH_MODE=oidc`), with a local user switcher (`AUTH_MODE=dev`) for development
-* **Delivery:** Multi-stage Docker build published via GitHub Actions to `ghcr.io/brhahlen/coffer`
+* **Delivery:** Multi-stage Docker build (`output: 'standalone'`) published via GitHub Actions to `ghcr.io/brhahlen/coffer`
 
-## Development & Deployment
+## Local Development
 
-* **Development:** This repository is the build workspace (includes a local `docker-compose.dev.yml` for PostgreSQL and Vitest/Playwright test suites).
-* **Production:** Deployed separately in the homelab Docker stacks project by pulling `ghcr.io/brhahlen/coffer` and connecting it to the existing PostgreSQL and Authentik instances.
+```bash
+cp .env.example .env
+docker compose -f docker-compose.dev.yml up -d --wait
+pnpm install
+pnpm db:migrate
+pnpm dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). With `AUTH_MODE=dev`, use the built-in **Ben / Partner** dev user switcher to test multi-user workspaces.
+
+### Verification Commands
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm test:e2e
+```
+
+## Homelab Production Deployment
+
+1. Create an OAuth2/OpenID Connect provider & application in Authentik:
+   * **Redirect URI:** `https://<your-coffer-host>/api/auth/callback`
+   * **Post-logout Redirect URI:** `https://<your-coffer-host>/login`
+2. Copy [`deploy/compose.yml`](./deploy/compose.yml) and [`.env.example`](./.env.example) into your homelab Docker stacks project, set `AUTH_MODE=oidc`, `APP_URL`, `DATABASE_URL`, `SESSION_SECRET`, and `OIDC_*`.
+3. Pull and start `ghcr.io/brhahlen/coffer:latest`. Pending Drizzle migrations run automatically at container startup (`RUN_MIGRATIONS=true`).
 
 ## Build Phases
 
-* [ ] **Phase 0:** Foundation, Drizzle + PostgreSQL, Authentik OIDC, NL/EN PWA shell, Dockerfile & GHCR CI/CD
+* [x] **Phase 0:** Foundation, Drizzle + PostgreSQL 18, Authentik OIDC, NL/EN PWA shell, Dockerfile & GHCR CI/CD
 * [ ] **Phase 1:** Workspaces, Accounts, Categories, Payees, Splits & Fast Manual Entry
 * [ ] **Phase 2:** Recurrence Engine, Look-Ahead Calendar & Wallos-Style Subscriptions
 * [ ] **Phase 3:** Monthly Budgets, Savings Goals & Safe-to-Spend Dashboard
