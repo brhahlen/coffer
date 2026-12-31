@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Suspense, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { AccountType } from '@/db/schema';
 import { formatCents, type SupportedLocale } from '@/lib/money';
 
@@ -177,39 +178,42 @@ export function MobileAccountsDrawerButton(props: AccountsSidebarProps) {
         <PanelLeft className="h-4 w-4" aria-hidden="true" />
       </button>
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex bg-slate-950/50 md:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t('accountsSidebar.title')}
-          onClick={() => setOpen(false)}
-        >
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            data-testid="mobile-accounts-drawer"
-            onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-72 max-w-[85vw] flex-col border-r border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"
+            className="fixed inset-0 z-50 flex bg-slate-950/50 md:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('accountsSidebar.title')}
+            onClick={() => setOpen(false)}
           >
-            <div className="flex h-14 items-center justify-between border-b border-slate-200 px-4 dark:border-slate-800">
-              <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                {t('accountsSidebar.title')}
-              </span>
-              <button
-                type="button"
-                aria-label={t('common.cancel')}
-                onClick={() => setOpen(false)}
-                className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </button>
-            </div>
+            <div
+              data-testid="mobile-accounts-drawer"
+              onClick={(e) => e.stopPropagation()}
+              className="flex h-dvh w-72 max-w-[85vw] flex-col border-r border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"
+            >
+              <div className="flex h-14 items-center justify-between border-b border-slate-200 px-4 dark:border-slate-800">
+                <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  {t('accountsSidebar.title')}
+                </span>
+                <button
+                  type="button"
+                  aria-label={t('common.cancel')}
+                  onClick={() => setOpen(false)}
+                  className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <X className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
 
-            <Suspense fallback={null}>
-              <AccountsListContent {...props} onNavigate={() => setOpen(false)} />
-            </Suspense>
-          </div>
-        </div>
-      )}
+              <Suspense fallback={null}>
+                <AccountsListContent {...props} onNavigate={() => setOpen(false)} />
+              </Suspense>
+            </div>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
