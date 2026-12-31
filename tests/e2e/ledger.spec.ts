@@ -10,6 +10,7 @@ test.describe('Coffer Phase 1 & 1.1 core ledger, tags, presets & accounts sideba
     const savingsName = `Savings ${suffix}`;
     const payeeName = `Local Market ${suffix}`;
     const tagName = `recurring-${suffix}`;
+    const secondTagName = `monthly-${suffix}`;
 
     // Sign in as Alex and switch to EN via User menu
     await page.goto('/login');
@@ -35,18 +36,22 @@ test.describe('Coffer Phase 1 & 1.1 core ledger, tags, presets & accounts sideba
     }
     await expect(page.getByTestId('active-workspace-subtitle')).toContainText('Alex — Personal');
 
-    // Create Checking (€1,000.00) and Savings (€500.00) accounts
+    // Create Checking (€1,000.00) and Savings (€500.00) accounts via modal
     await page.goto('/accounts');
+    await page.getByTestId('open-new-account-modal').click();
     await page.getByTestId('account-name-input').fill(checkingName);
     await page.getByTestId('account-type-select').selectOption('checking');
     await page.getByTestId('account-opening-input').fill('1000.00');
     await page.getByTestId('create-account-button').click();
+    await expect(page.getByTestId('new-account-modal')).not.toBeVisible();
     await expect(page.getByTestId(`account-balance-${checkingName}`)).toContainText('1,000.00');
 
+    await page.getByTestId('open-new-account-modal').click();
     await page.getByTestId('account-name-input').fill(savingsName);
     await page.getByTestId('account-type-select').selectOption('savings');
     await page.getByTestId('account-opening-input').fill('500,00');
     await page.getByTestId('create-account-button').click();
+    await expect(page.getByTestId('new-account-modal')).not.toBeVisible();
     await expect(page.getByTestId(`account-balance-${savingsName}`)).toContainText('500.00');
 
     // Opt in to starter categories and verify live NL <-> EN auto-translation
@@ -65,38 +70,76 @@ test.describe('Coffer Phase 1 & 1.1 core ledger, tags, presets & accounts sideba
       await page.getByTestId('locale-toggle-en').click();
       await expect(page.getByTestId('categories-tree')).toContainText('Groceries');
       await page.keyboard.press('Escape');
+
+      // Verify Organize modal opens on Tags tab
+      await page.getByTestId('tags-tab').click();
+      await page.getByTestId('open-add-item-modal').click();
+      await expect(page.getByTestId('add-item-modal')).toBeVisible();
+      await page.getByTestId('tag-name-input').fill(secondTagName);
+      await page.getByTestId('add-tag-button').click();
+      await expect(page.getByTestId('add-item-modal')).not.toBeVisible();
+      await expect(page.getByTestId('tags-list')).toContainText(`#${secondTagName}`);
     }
 
     // Navigate to Ledger
     await page.goto('/ledger');
 
     if (isMobile) {
-      // Mobile PWA quick-entry flow with NL comma decimal & tag
+      // Mobile PWA quick-entry flow with NL comma decimal & multiple tags via + button
       await page.getByTestId('mobile-quick-add-fab').click();
       await page.getByTestId('mobile-quick-entry-account').selectOption({ label: checkingName });
       await page.getByTestId('mobile-quick-entry-payee').fill(payeeName);
+      await expect(page.getByTestId('mobile-quick-entry-uncategorized-warning')).toBeVisible();
       await page.getByTestId('mobile-quick-entry-category').selectOption({ label: 'Groceries' });
+      await expect(page.getByTestId('mobile-quick-entry-uncategorized-warning')).not.toBeVisible();
       await page.getByTestId('mobile-quick-entry-amount').fill('12,50');
       await page.getByTestId('mobile-quick-entry-tags').fill(tagName);
+      await page.getByTestId('mobile-quick-entry-tag-add').click();
+      await page.getByTestId('mobile-quick-entry-tags').fill(secondTagName);
+      await page.getByTestId('mobile-quick-entry-tag-add').click();
+      await expect(page.getByTestId('mobile-quick-entry-selected-tags')).toContainText(
+        `#${tagName}`,
+      );
+      await expect(page.getByTestId('mobile-quick-entry-selected-tags')).toContainText(
+        `#${secondTagName}`,
+      );
       await page.getByTestId('mobile-quick-entry-submit').click();
 
       await expect(page.getByTestId('ledger-mobile-list')).toContainText(payeeName);
       await expect(page.getByTestId('ledger-mobile-list')).toContainText('12.50');
       await expect(page.getByTestId('ledger-mobile-list')).toContainText(`#${tagName}`);
+      await expect(page.getByTestId('ledger-mobile-list')).toContainText(`#${secondTagName}`);
       return;
     }
 
-    // 1. Desktop fast entry: expense with new payee + tag -> remembers default category
+    // 1. Desktop fast entry: uncategorized warning shown until category picked, multiple tags supported, payee remembered
     await page.getByTestId('desktop-quick-entry-account').selectOption({ label: checkingName });
     await page.getByTestId('desktop-quick-entry-payee').fill(payeeName);
+    await expect(page.getByTestId('desktop-quick-entry-uncategorized-warning')).toBeVisible();
     await page.getByTestId('desktop-quick-entry-category').selectOption({ label: 'Groceries' });
+    await expect(page.getByTestId('desktop-quick-entry-uncategorized-warning')).not.toBeVisible();
     await page.getByTestId('desktop-quick-entry-amount').fill('42,50');
     await page.getByTestId('desktop-quick-entry-tags').fill(tagName);
+    await page.getByTestId('desktop-quick-entry-tag-add').click();
+    await page.getByTestId('desktop-quick-entry-tags').fill(secondTagName);
     await page.getByTestId('desktop-quick-entry-submit').click();
 
     await expect(page.getByTestId('ledger-table')).toContainText(payeeName);
     await expect(page.getByTestId('ledger-table')).toContainText('42.50');
     await expect(page.getByTestId('ledger-table')).toContainText(`#${tagName}`);
+    await expect(page.getByTestId('ledger-table')).toContainText(`#${secondTagName}`);
+
+    // Payee is required on non-transfer transactions via API
+    const missingPayeeRes = await page.request.post('/api/transactions', {
+      data: {
+        kind: 'expense',
+        accountId: await page.getByTestId('desktop-quick-entry-account').inputValue(),
+        date: '2026-01-15',
+        amount: '5.00',
+        payeeName: '   ',
+      },
+    });
+    expect(missingPayeeRes.status()).toBe(400);
 
     // Typing the same payee again should auto-select Groceries
     await page.getByTestId('desktop-quick-entry-payee').fill(payeeName);
@@ -183,7 +226,7 @@ test.describe('Coffer Phase 1 & 1.1 core ledger, tags, presets & accounts sideba
     await page.getByTestId('new-workspace-name').fill(sharedBookName);
     await Promise.all([
       page.waitForResponse((r) => r.url().endsWith('/api/workspaces') && r.status() === 201),
-      page.getByRole('button', { name: 'Create workspace' }).click(),
+      page.getByRole('button', { name: 'Create book' }).click(),
     ]);
     await expect(
       page.getByRole('heading', { name: `Members of ${sharedBookName}` }),

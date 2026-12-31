@@ -94,13 +94,9 @@ export function parseTransactionBody(
   }
 
   const payeeName =
-    body.payeeName === undefined || body.payeeName === null
-      ? null
-      : typeof body.payeeName === 'string'
-        ? body.payeeName.trim().slice(0, 120) || null
-        : undefined;
-  if (payeeName === undefined) {
-    return { ok: false, error: 'Invalid payeeName' };
+    typeof body.payeeName === 'string' ? body.payeeName.trim().slice(0, 120) : '';
+  if (!payeeName) {
+    return { ok: false, error: 'Payee is required' };
   }
 
   let categoryId: string | null = null;

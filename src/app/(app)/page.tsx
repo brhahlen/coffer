@@ -75,57 +75,21 @@ export default async function OverviewPage() {
         </div>
       </section>
 
-      {/* Summary cards */}
-      <section className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-            <Wallet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-            <span>{t('overview.totalBalance')}</span>
-          </div>
-          <p
-            className="mt-2 text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100"
-            data-testid="total-balance"
-          >
-            {formatCents(totalBalanceCents, locale, activeWs.currency)}
-          </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {t('overview.accountsCount', { count: accounts.length })}
-          </p>
+      {/* Total balance summary */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+          <Wallet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+          <span>{t('overview.totalBalance')}</span>
         </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-2 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                {t('overview.workspacesTitle')}
-              </h2>
-            </div>
-            <Link
-              href="/workspaces"
-              className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-            >
-              {t('overview.manageWorkspaces')}
-            </Link>
-          </div>
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800" data-testid="workspace-list">
-            {ctx.workspaces.map((ws) => (
-              <li key={ws.id} className="flex items-center justify-between gap-2 py-1.5">
-                <div className="min-w-0">
-                  <span className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                    {ws.name}
-                  </span>
-                  <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">
-                    {t(`overview.workspaceType.${ws.type}`)}
-                  </span>
-                </div>
-                <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                  {t(`overview.workspaceRole.${ws.role}`)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <p
+          className="mt-2 text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100"
+          data-testid="total-balance"
+        >
+          {formatCents(totalBalanceCents, locale, activeWs.currency)}
+        </p>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          {t('overview.accountsCount', { count: accounts.length })}
+        </p>
       </section>
 
       {/* Active accounts */}
@@ -222,6 +186,41 @@ export default async function OverviewPage() {
             })}
           </ul>
         )}
+      </section>
+
+      {/* Your books */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-2 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <BookOpen className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              {t('overview.workspacesTitle')}
+            </h2>
+          </div>
+          <Link
+            href="/workspaces"
+            className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+          >
+            {t('overview.manageWorkspaces')}
+          </Link>
+        </div>
+        <ul className="divide-y divide-slate-100 dark:divide-slate-800" data-testid="workspace-list">
+          {ctx.workspaces.map((ws) => (
+            <li key={ws.id} className="flex items-center justify-between gap-2 py-1.5">
+              <div className="min-w-0">
+                <span className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                  {ws.name}
+                </span>
+                <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">
+                  {t(`overview.workspaceType.${ws.type}`)}
+                </span>
+              </div>
+              <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                {t(`overview.workspaceRole.${ws.role}`)}
+              </span>
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   );

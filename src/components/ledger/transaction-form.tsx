@@ -1,6 +1,6 @@
 'use client';
 
-import { Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Plus, Trash2, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useId, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -135,9 +135,10 @@ export function TransactionForm({
     initialTransaction ? centsToPlainInput(initialTransaction.amountCents, locale) : '',
   );
   const [memo, setMemo] = useState(initialTransaction?.memo ?? '');
-  const [tagsText, setTagsText] = useState(
-    initialTransaction?.tags?.map((tg) => tg.name).join(', ') ?? '',
+  const [selectedTags, setSelectedTags] = useState<string[]>(
+    initialTransaction?.tags?.map((tg) => tg.name) ?? [],
   );
+  const [tagDraft, setTagDraft] = useState('');
   const [useSplits, setUseSplits] = useState(
     Boolean(
       initialTransaction && !initialTransaction.transferGroupId && initialTransaction.splits.length > 1,
@@ -210,6 +211,29 @@ export function TransactionForm({
     }
   }
 
+  function addTagsFromText(raw: string) {
+    const incoming = splitTagInput(raw);
+    if (incoming.length === 0) return;
+    setSelectedTags((prev) => {
+      const seen = new Set(prev.map((x) => x.toLowerCase()));
+      const next = [...prev];
+      for (const item of incoming) {
+        if (next.length >= 10) break;
+        const key = item.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          next.push(item);
+        }
+      }
+      return next;
+    });
+    setTagDraft('');
+  }
+
+  function removeSelectedTag(tagName: string) {
+    setSelectedTags((prev) => prev.filter((item) => item !== tagName));
+  }
+
   function addSplitRow() {
     setSplits((prev) => [
       ...prev,
@@ -274,7 +298,16 @@ export function TransactionForm({
 
     setBusy(true);
     try {
-      const tagNames = splitTagInput(tagsText);
+      const mergedTags = [...selectedTags];
+      const seenTags = new Set(mergedTags.map((x) => x.toLowerCase()));
+      for (const extra of splitTagInput(tagDraft)) {
+        if (mergedTags.length >= 10) break;
+        if (!seenTags.has(extra.toLowerCase())) {
+          seenTags.add(extra.toLowerCase());
+          mergedTags.push(extra);
+        }
+      }
+      const tagNames = mergedTags;
       const payload =
         kind === 'transfer'
           ? {
@@ -326,7 +359,8 @@ export function TransactionForm({
         setCategoryId('');
         setAmount('');
         setMemo('');
-        setTagsText('');
+        setSelectedTags([]);
+        setTagDraft('');
         setUseSplits(false);
         setSplits([
           { key: 's-0', categoryId: '', amount: '', memo: '' },
@@ -346,6 +380,10 @@ export function TransactionForm({
       setBusy(false);
     }
   }
+
+  const hasUncategorized =
+    kind !== 'transfer' &&
+    (useSplits ? splits.some((row) => !row.categoryId) : !categoryId);
 
   const transferDisabled = accounts.length < 2;
   const submitDisabled =
@@ -473,6 +511,7 @@ export function TransactionForm({
               <input
                 ref={payeeInputRef}
                 type="text"
+                required
                 list={payeeDatalistId}
                 data-testid={`${testIdPrefix}-payee`}
                 placeholder={t('ledger.payeePlaceholder')}
@@ -522,25 +561,72 @@ export function TransactionForm({
           />
         </label>
 
-        <label className="block">
-          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
-            {t('tags.fieldLabel')}
-          </span>
-          <input
-            type="text"
-            list={tagDatalistId}
-            data-testid={`${testIdPrefix}-tags`}
-            placeholder={t('tags.fieldPlaceholder')}
-            value={tagsText}
-            onChange={(e) => setTagsText(e.target.value)}
-            className="mt-0.5 h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-          />
-          <datalist id={tagDatalistId}>
-            {tags.map((tg) => (
-              <option key={tg.id} value={tg.name} />
-            ))}
-          </datalist>
-        </label>
+        <div className="block">
+          <label className="block">
+            <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+              {t('tags.fieldLabel')}
+            </span>
+            <div className="mt-0.5 flex gap-1">
+              <input
+                type="text"
+                list={tagDatalistId}
+                data-testid={`${testIdPrefix}-tags`}
+                placeholder={t('tags.fieldPlaceholder')}
+                value={tagDraft}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val.includes(',')) {
+                    addTagsFromText(val);
+                  } else {
+                    setTagDraft(val);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && tagDraft.trim()) {
+                    e.preventDefault();
+                    addTagsFromText(tagDraft);
+                  }
+                }}
+                className="h-10 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              />
+              <button
+                type="button"
+                aria-label={t('common.add')}
+                data-testid={`${testIdPrefix}-tag-add`}
+                disabled={!tagDraft.trim() || selectedTags.length >= 10}
+                onClick={() => addTagsFromText(tagDraft)}
+                className="inline-flex h-10 w-9 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <datalist id={tagDatalistId}>
+              {tags.map((tg) => (
+                <option key={tg.id} value={tg.name} />
+              ))}
+            </datalist>
+          </label>
+          {selectedTags.length > 0 && (
+            <div className="mt-1.5 flex flex-wrap gap-1" data-testid={`${testIdPrefix}-selected-tags`}>
+              {selectedTags.map((tg) => (
+                <span
+                  key={tg}
+                  className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                >
+                  <span>#{tg}</span>
+                  <button
+                    type="button"
+                    aria-label={`${t('common.delete')} #${tg}`}
+                    onClick={() => removeSelectedTag(tg)}
+                    className="rounded-full hover:text-rose-600 cursor-pointer"
+                  >
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
 
         <label className={useSplits ? 'block lg:col-span-2' : 'block'}>
           <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
@@ -632,6 +718,17 @@ export function TransactionForm({
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('ledger.addSplitRow')}</span>
           </Button>
+        </div>
+      )}
+
+      {hasUncategorized && (
+        <div
+          role="status"
+          data-testid={`${testIdPrefix}-uncategorized-warning`}
+          className="flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300"
+        >
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{t('ledger.uncategorizedWarning')}</span>
         </div>
       )}
 
