@@ -409,7 +409,15 @@ export function RegisterView({
                         )}
                       </td>
                       <td className="px-4 py-2.5">
-                        <span className="inline-block rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        <span
+                          className={`inline-block rounded px-2 py-0.5 text-xs ${
+                            !tx.transferGroupId &&
+                            tx.splits.length <= 1 &&
+                            !tx.splits[0]?.categoryId
+                              ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                              : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                          }`}
+                        >
                           {formatCategorySummary(tx)}
                         </span>
                         {tx.splits.length > 1 && (

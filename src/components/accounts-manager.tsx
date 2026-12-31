@@ -1,9 +1,10 @@
 'use client';
 
+import { Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ACCOUNT_TYPES, type AccountType } from '@/db/schema';
 import { formatCents, type SupportedLocale } from '@/lib/money';
@@ -45,6 +46,7 @@ export function AccountsManager({
   const router = useRouter();
   const t = useTranslations();
 
+  const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState('');
   const [type, setType] = useState<AccountType>('checking');
   const [openingBalance, setOpeningBalance] = useState('0');
@@ -56,6 +58,15 @@ export function AccountsManager({
   const [editOpening, setEditOpening] = useState('0');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!createOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setCreateOpen(false);
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [createOpen]);
 
   const visibleAccounts = showArchived ? accounts : accounts.filter((a) => !a.isArchived);
 
@@ -82,6 +93,7 @@ export function AccountsManager({
       }
       setName('');
       setOpeningBalance('0');
+      setCreateOpen(false);
       router.refresh();
     } finally {
       setBusy(false);
@@ -144,15 +156,30 @@ export function AccountsManager({
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t('accounts.subtitle')}</p>
         </div>
 
-        <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
-          <input
-            type="checkbox"
-            checked={showArchived}
-            onChange={(e) => setShowArchived(e.target.checked)}
-            className="rounded border-slate-300"
-          />
-          <span>{t('common.showArchived')}</span>
-        </label>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+            <input
+              type="checkbox"
+              checked={showArchived}
+              onChange={(e) => setShowArchived(e.target.checked)}
+              className="rounded border-slate-300"
+            />
+            <span>{t('common.showArchived')}</span>
+          </label>
+          {canEdit && (
+            <Button
+              type="button"
+              data-testid="open-new-account-modal"
+              onClick={() => {
+                setError(null);
+                setCreateOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>{t('accounts.createTitle')}</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       {!canEdit && (
@@ -161,83 +188,117 @@ export function AccountsManager({
         </div>
       )}
 
-      {error && (
+      {error && !createOpen && (
         <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200">
           {error}
         </div>
       )}
 
-      {canEdit && (
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="mb-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
-            {t('accounts.createTitle')}
-          </h2>
-          <form onSubmit={handleCreate} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <label className="block lg:col-span-2">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                {t('accounts.nameLabel')}
-              </span>
-              <input
-                type="text"
-                required
-                data-testid="account-name-input"
-                placeholder={t('accounts.namePlaceholder')}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              />
-            </label>
-            <label className="block">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                {t('accounts.typeLabel')}
-              </span>
-              <select
-                data-testid="account-type-select"
-                value={type}
-                onChange={(e) => setType(e.target.value as AccountType)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+      {canEdit && createOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCreateOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('accounts.createTitle')}
+            data-testid="new-account-modal"
+            className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                {t('accounts.createTitle')}
+              </h2>
+              <button
+                type="button"
+                aria-label={t('common.cancel')}
+                onClick={() => setCreateOpen(false)}
+                className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
               >
-                {ACCOUNT_TYPES.map((accountType) => (
-                  <option key={accountType} value={accountType}>
-                    {t(`accounts.types.${accountType}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                {t('accounts.openingBalanceLabel')} ({workspaceCurrency})
-              </span>
-              <input
-                type="text"
-                inputMode="decimal"
-                required
-                data-testid="account-opening-input"
-                placeholder={t('accounts.openingBalancePlaceholder')}
-                value={openingBalance}
-                onChange={(e) => setOpeningBalance(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              />
-            </label>
-            <label className="block">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                {t('accounts.openingDateLabel')}
-              </span>
-              <input
-                type="date"
-                required
-                value={openingDate}
-                onChange={(e) => setOpeningDate(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              />
-            </label>
-            <div className="sm:col-span-2 lg:col-span-5">
-              <Button type="submit" disabled={busy} data-testid="create-account-button">
-                {t('accounts.createButton')}
-              </Button>
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
-          </form>
-        </section>
+
+            {error && (
+              <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200">
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={handleCreate} className="grid gap-3 sm:grid-cols-2">
+              <label className="block sm:col-span-2">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {t('accounts.nameLabel')}
+                </span>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  data-testid="account-name-input"
+                  placeholder={t('accounts.namePlaceholder')}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {t('accounts.typeLabel')}
+                </span>
+                <select
+                  data-testid="account-type-select"
+                  value={type}
+                  onChange={(e) => setType(e.target.value as AccountType)}
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                >
+                  {ACCOUNT_TYPES.map((accountType) => (
+                    <option key={accountType} value={accountType}>
+                      {t(`accounts.types.${accountType}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {t('accounts.openingBalanceLabel')} ({workspaceCurrency})
+                </span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  required
+                  data-testid="account-opening-input"
+                  placeholder={t('accounts.openingBalancePlaceholder')}
+                  value={openingBalance}
+                  onChange={(e) => setOpeningBalance(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+              </label>
+              <label className="block sm:col-span-2">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {t('accounts.openingDateLabel')}
+                </span>
+                <input
+                  type="date"
+                  required
+                  value={openingDate}
+                  onChange={(e) => setOpeningDate(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+              </label>
+              <div className="mt-2 flex items-center justify-end gap-2 sm:col-span-2">
+                <Button type="button" variant="ghost" onClick={() => setCreateOpen(false)}>
+                  {t('common.cancel')}
+                </Button>
+                <Button type="submit" disabled={busy} data-testid="create-account-button">
+                  {t('accounts.createButton')}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">

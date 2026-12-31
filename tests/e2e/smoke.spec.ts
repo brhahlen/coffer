@@ -83,8 +83,10 @@ test.describe('Coffer shell, user menu, theme & locale smoke tests', () => {
     await expect(page.getByTestId('welcome-heading')).toContainText('Welkom, Sam');
     await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 
-    // Verify dark-mode inputs/selects do not render white-on-white
+    // Verify dark-mode inputs/selects inside New Account modal do not render white-on-white
     await page.goto('/accounts');
+    await page.getByTestId('open-new-account-modal').click();
+    await expect(page.getByTestId('new-account-modal')).toBeVisible();
     const inputBg = await page
       .getByTestId('account-name-input')
       .evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -93,6 +95,8 @@ test.describe('Coffer shell, user menu, theme & locale smoke tests', () => {
       .evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(inputBg).not.toBe('rgb(255, 255, 255)');
     expect(selectBg).not.toBe('rgb(255, 255, 255)');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('new-account-modal')).not.toBeVisible();
 
     // On mobile, verify top-left drawer toggle opens the Accounts sidebar drawer across full viewport
     if (isMobile) {

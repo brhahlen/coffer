@@ -62,6 +62,14 @@ describe('ledger validation helpers', () => {
       expect(splitRes.data.splits?.map((s) => s.amountCents)).toEqual([-4500, -1500]);
     }
 
+    const missingPayee = parseTransactionBody({
+      kind: 'expense',
+      accountId: ACC_A,
+      date: '2026-03-10',
+      amount: '15,00',
+    });
+    expect(missingPayee.ok).toBe(false);
+
     const sameAccTransfer = parseTransactionBody({
       kind: 'transfer',
       accountId: ACC_A,

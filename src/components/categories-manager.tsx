@@ -1,8 +1,9 @@
 'use client';
 
+import { Plus, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { CategoryKind } from '@/db/schema';
 import { getCategoryDisplayName } from '@/lib/ledger/presets';
@@ -47,6 +48,7 @@ export function CategoriesManager({
   const t = useTranslations();
 
   const [tab, setTab] = useState<'categories' | 'payees' | 'tags'>('categories');
+  const [addModalOpen, setAddModalOpen] = useState(false);
   const [dismissedPrompt, setDismissedPrompt] = useState(false);
   const [catName, setCatName] = useState('');
   const [catKind, setCatKind] = useState<CategoryKind>('expense');
@@ -57,7 +59,22 @@ export function CategoriesManager({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const catInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!addModalOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setAddModalOpen(false);
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [addModalOpen]);
+
+  const addButtonLabel =
+    tab === 'categories'
+      ? t('categories.addTitle')
+      : tab === 'payees'
+        ? t('payees.addTitle')
+        : t('tags.addTitle');
 
   const activeCategories = categories.filter((c) => !c.isArchived);
   const parentOptions = activeCategories.filter((c) => c.parentId === null && c.kind === catKind);
@@ -108,6 +125,7 @@ export function CategoriesManager({
         return;
       }
       setCatName('');
+      setAddModalOpen(false);
       router.refresh();
     } finally {
       setBusy(false);
@@ -144,6 +162,7 @@ export function CategoriesManager({
       }
       setPayeeName('');
       setPayeeCatId('');
+      setAddModalOpen(false);
       router.refresh();
     } finally {
       setBusy(false);
@@ -186,6 +205,7 @@ export function CategoriesManager({
         return;
       }
       setTagName('');
+      setAddModalOpen(false);
       router.refresh();
     } finally {
       setBusy(false);
@@ -275,11 +295,29 @@ export function CategoriesManager({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-          {t('categories.title')}
-        </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t('categories.subtitle')}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            {t('categories.title')}
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            {t('categories.subtitle')}
+          </p>
+        </div>
+
+        {canEdit && (
+          <Button
+            type="button"
+            data-testid="open-add-item-modal"
+            onClick={() => {
+              setError(null);
+              setAddModalOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{addButtonLabel}</span>
+          </Button>
+        )}
       </div>
 
       {/* Tabs */}
@@ -295,7 +333,10 @@ export function CategoriesManager({
             key={item.key}
             type="button"
             data-testid={`${item.key}-tab`}
-            onClick={() => setTab(item.key)}
+            onClick={() => {
+              setTab(item.key);
+              setAddModalOpen(false);
+            }}
             className={`border-b-2 px-3 py-2 text-sm font-medium cursor-pointer ${
               tab === item.key
                 ? 'border-emerald-700 text-emerald-800 dark:border-emerald-400 dark:text-emerald-300'
@@ -313,7 +354,7 @@ export function CategoriesManager({
         </div>
       )}
 
-      {error && (
+      {error && !addModalOpen && (
         <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200">
           {error}
         </div>
@@ -322,6 +363,179 @@ export function CategoriesManager({
       {statusMessage && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
           {statusMessage}
+        </div>
+      )}
+
+      {canEdit && addModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAddModalOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={addButtonLabel}
+            data-testid="add-item-modal"
+            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                {addButtonLabel}
+              </h2>
+              <button
+                type="button"
+                aria-label={t('common.cancel')}
+                onClick={() => setAddModalOpen(false)}
+                className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {error && (
+              <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200">
+                {error}
+              </div>
+            )}
+
+            {tab === 'categories' && (
+              <form onSubmit={handleCreateCategory} className="space-y-3">
+                <label className="block">
+                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    {t('categories.nameLabel')}
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    data-testid="category-name-input"
+                    placeholder={t('categories.namePlaceholder')}
+                    value={catName}
+                    onChange={(e) => setCatName(e.target.value)}
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  />
+                </label>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                      {t('categories.kindLabel')}
+                    </span>
+                    <select
+                      value={catKind}
+                      onChange={(e) => {
+                        setCatKind(e.target.value as CategoryKind);
+                        setCatParentId('');
+                      }}
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    >
+                      <option value="expense">{t('categories.kind.expense')}</option>
+                      <option value="income">{t('categories.kind.income')}</option>
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                      {t('categories.parentLabel')}
+                    </span>
+                    <select
+                      value={catParentId}
+                      onChange={(e) => setCatParentId(e.target.value)}
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    >
+                      <option value="">{t('categories.noParent')}</option>
+                      {parentOptions.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {getCategoryDisplayName(p, locale)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div className="mt-2 flex items-center justify-end gap-2">
+                  <Button type="button" variant="ghost" onClick={() => setAddModalOpen(false)}>
+                    {t('common.cancel')}
+                  </Button>
+                  <Button type="submit" disabled={busy} data-testid="add-category-button">
+                    {t('common.add')}
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            {tab === 'payees' && (
+              <form onSubmit={handleCreatePayee} className="space-y-3">
+                <label className="block">
+                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    {t('payees.nameLabel')}
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    data-testid="payee-name-input"
+                    placeholder={t('payees.namePlaceholder')}
+                    value={payeeName}
+                    onChange={(e) => setPayeeName(e.target.value)}
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    {t('payees.defaultCategoryLabel')}
+                  </span>
+                  <select
+                    value={payeeCatId}
+                    onChange={(e) => setPayeeCatId(e.target.value)}
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  >
+                    <option value="">{t('payees.noneCategory')}</option>
+                    {activeCategories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {getCategoryDisplayName(c, locale)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="mt-2 flex items-center justify-end gap-2">
+                  <Button type="button" variant="ghost" onClick={() => setAddModalOpen(false)}>
+                    {t('common.cancel')}
+                  </Button>
+                  <Button type="submit" disabled={busy} data-testid="add-payee-button">
+                    {t('common.add')}
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            {tab === 'tags' && (
+              <form onSubmit={handleCreateTag} className="space-y-3">
+                <label className="block">
+                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    {t('tags.nameLabel')}
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    data-testid="tag-name-input"
+                    placeholder={t('tags.namePlaceholder')}
+                    value={tagName}
+                    onChange={(e) => setTagName(e.target.value)}
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  />
+                </label>
+                <div className="mt-2 flex items-center justify-end gap-2">
+                  <Button type="button" variant="ghost" onClick={() => setAddModalOpen(false)}>
+                    {t('common.cancel')}
+                  </Button>
+                  <Button type="submit" disabled={busy} data-testid="add-tag-button">
+                    {t('common.add')}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </div>
         </div>
       )}
 
@@ -353,75 +567,13 @@ export function CategoriesManager({
                   variant="ghost"
                   onClick={() => {
                     setDismissedPrompt(true);
-                    setTimeout(() => catInputRef.current?.focus(), 0);
+                    setError(null);
+                    setAddModalOpen(true);
                   }}
                 >
                   {t('categories.startFromScratch')}
                 </Button>
               </div>
-            </section>
-          )}
-
-          {canEdit && (
-            <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-              <h2 className="mb-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                {t('categories.addTitle')}
-              </h2>
-              <form onSubmit={handleCreateCategory} className="grid gap-3 sm:grid-cols-4">
-                <label className="block sm:col-span-2">
-                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    {t('categories.nameLabel')}
-                  </span>
-                  <input
-                    ref={catInputRef}
-                    type="text"
-                    required
-                    data-testid="category-name-input"
-                    placeholder={t('categories.namePlaceholder')}
-                    value={catName}
-                    onChange={(e) => setCatName(e.target.value)}
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    {t('categories.kindLabel')}
-                  </span>
-                  <select
-                    value={catKind}
-                    onChange={(e) => {
-                      setCatKind(e.target.value as CategoryKind);
-                      setCatParentId('');
-                    }}
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                  >
-                    <option value="expense">{t('categories.kind.expense')}</option>
-                    <option value="income">{t('categories.kind.income')}</option>
-                  </select>
-                </label>
-                <label className="block">
-                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    {t('categories.parentLabel')}
-                  </span>
-                  <select
-                    value={catParentId}
-                    onChange={(e) => setCatParentId(e.target.value)}
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                  >
-                    <option value="">{t('categories.noParent')}</option>
-                    {parentOptions.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {getCategoryDisplayName(p, locale)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="sm:col-span-4">
-                  <Button type="submit" disabled={busy} data-testid="add-category-button">
-                    {t('common.add')}
-                  </Button>
-                </div>
-              </form>
             </section>
           )}
 
@@ -444,154 +596,78 @@ export function CategoriesManager({
       )}
 
       {tab === 'payees' && (
-        <div className="space-y-6">
-          {canEdit && (
-            <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-              <h2 className="mb-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                {t('payees.addTitle')}
-              </h2>
-              <form onSubmit={handleCreatePayee} className="grid gap-3 sm:grid-cols-3">
-                <label className="block">
-                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    {t('payees.nameLabel')}
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          {payees.length === 0 ? (
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t('payees.empty')}</p>
+          ) : (
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800" data-testid="payees-list">
+              {payees.map((p) => (
+                <li
+                  key={p.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-2.5"
+                >
+                  <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                    {p.name}
                   </span>
-                  <input
-                    type="text"
-                    required
-                    placeholder={t('payees.namePlaceholder')}
-                    value={payeeName}
-                    onChange={(e) => setPayeeName(e.target.value)}
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    {t('payees.defaultCategoryLabel')}
-                  </span>
-                  <select
-                    value={payeeCatId}
-                    onChange={(e) => setPayeeCatId(e.target.value)}
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                  >
-                    <option value="">{t('payees.noneCategory')}</option>
-                    {activeCategories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {getCategoryDisplayName(c, locale)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="flex items-end">
-                  <Button type="submit" disabled={busy}>
-                    {t('common.add')}
-                  </Button>
-                </div>
-              </form>
-            </section>
-          )}
-
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            {payees.length === 0 ? (
-              <p className="text-sm text-slate-500 dark:text-slate-400">{t('payees.empty')}</p>
-            ) : (
-              <ul className="divide-y divide-slate-100 dark:divide-slate-800" data-testid="payees-list">
-                {payees.map((p) => (
-                  <li
-                    key={p.id}
-                    className="flex flex-wrap items-center justify-between gap-3 py-2.5"
-                  >
-                    <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                      {p.name}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <select
-                        aria-label={`${p.name} ${t('payees.defaultCategoryLabel')}`}
-                        disabled={!canEdit}
-                        value={p.defaultCategoryId ?? ''}
-                        onChange={(e) => handlePayeeCategoryChange(p.id, e.target.value)}
-                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                      >
-                        <option value="">{t('payees.noneCategory')}</option>
-                        {activeCategories.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {getCategoryDisplayName(c, locale)}
-                          </option>
-                        ))}
-                      </select>
-                      {canEdit && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDeletePayee(p)}
-                        >
-                          {t('common.delete')}
-                        </Button>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </div>
-      )}
-
-      {tab === 'tags' && (
-        <div className="space-y-6">
-          {canEdit && (
-            <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-              <h2 className="mb-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                {t('tags.addTitle')}
-              </h2>
-              <form onSubmit={handleCreateTag} className="flex flex-wrap items-end gap-2">
-                <label className="min-w-[200px] flex-1">
-                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    {t('tags.nameLabel')}
-                  </span>
-                  <input
-                    type="text"
-                    required
-                    data-testid="tag-name-input"
-                    placeholder={t('tags.namePlaceholder')}
-                    value={tagName}
-                    onChange={(e) => setTagName(e.target.value)}
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                  />
-                </label>
-                <Button type="submit" disabled={busy} data-testid="add-tag-button">
-                  {t('common.add')}
-                </Button>
-              </form>
-            </section>
-          )}
-
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            {tags.length === 0 ? (
-              <p className="text-sm text-slate-500 dark:text-slate-400">{t('tags.empty')}</p>
-            ) : (
-              <ul className="divide-y divide-slate-100 dark:divide-slate-800" data-testid="tags-list">
-                {tags.map((tg) => (
-                  <li key={tg.id} className="flex items-center justify-between gap-3 py-2.5">
-                    <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                      #{tg.name}
-                    </span>
+                  <div className="flex items-center gap-2">
+                    <select
+                      aria-label={`${p.name} ${t('payees.defaultCategoryLabel')}`}
+                      disabled={!canEdit}
+                      value={p.defaultCategoryId ?? ''}
+                      onChange={(e) => handlePayeeCategoryChange(p.id, e.target.value)}
+                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    >
+                      <option value="">{t('payees.noneCategory')}</option>
+                      {activeCategories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {getCategoryDisplayName(c, locale)}
+                        </option>
+                      ))}
+                    </select>
                     {canEdit && (
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={() => handleDeleteTag(tg)}
+                        onClick={() => handleDeletePayee(p)}
                       >
                         {t('common.delete')}
                       </Button>
                     )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {tab === 'tags' && (
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          {tags.length === 0 ? (
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t('tags.empty')}</p>
+          ) : (
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800" data-testid="tags-list">
+              {tags.map((tg) => (
+                <li key={tg.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                    #{tg.name}
+                  </span>
+                  {canEdit && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleDeleteTag(tg)}
+                    >
+                      {t('common.delete')}
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
     </div>
   );
