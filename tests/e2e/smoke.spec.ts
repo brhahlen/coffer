@@ -83,6 +83,24 @@ test.describe('Coffer shell, user menu, theme & locale smoke tests', () => {
     await expect(page.getByTestId('welcome-heading')).toContainText('Welkom, Sam');
     await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 
+    // Verify dark-mode inputs/selects do not render white-on-white
+    await page.goto('/accounts');
+    const inputBg = await page
+      .getByTestId('account-name-input')
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+    const selectBg = await page
+      .getByTestId('account-type-select')
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(inputBg).not.toBe('rgb(255, 255, 255)');
+    expect(selectBg).not.toBe('rgb(255, 255, 255)');
+
+    // On mobile, verify top-left drawer toggle opens the Accounts sidebar drawer
+    if (isMobile) {
+      await page.getByTestId('mobile-accounts-drawer-trigger').click();
+      await expect(page.getByTestId('mobile-accounts-drawer')).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
+
     // 5. Sign out from User menu returns to /login
     await page.getByTestId('user-menu-trigger').click();
     await page.getByTestId('sign-out-button').click();

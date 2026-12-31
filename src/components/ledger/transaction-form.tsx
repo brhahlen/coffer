@@ -420,7 +420,7 @@ export function TransactionForm({
             data-testid={`${testIdPrefix}-date`}
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="mt-0.5 h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm"
+            className="mt-0.5 h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
           />
         </label>
 
@@ -433,7 +433,7 @@ export function TransactionForm({
             data-testid={`${testIdPrefix}-account`}
             value={accountId}
             onChange={(e) => setAccountId(e.target.value)}
-            className="mt-0.5 h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm"
+            className="mt-0.5 h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
           >
             {accounts.map((acc) => (
               <option key={acc.id} value={acc.id}>
@@ -453,7 +453,7 @@ export function TransactionForm({
               data-testid={`${testIdPrefix}-to-account`}
               value={toAccountId}
               onChange={(e) => setToAccountId(e.target.value)}
-              className="mt-0.5 h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm"
+              className="mt-0.5 h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             >
               {accounts
                 .filter((acc) => acc.id !== accountId)
@@ -478,7 +478,7 @@ export function TransactionForm({
                 placeholder={t('ledger.payeePlaceholder')}
                 value={payeeName}
                 onChange={(e) => handlePayeeChange(e.target.value)}
-                className="mt-0.5 h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm"
+                className="mt-0.5 h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
               <datalist id={payeeDatalistId}>
                 {payees.map((p) => (
@@ -496,7 +496,7 @@ export function TransactionForm({
                   data-testid={`${testIdPrefix}-category`}
                   value={categoryId}
                   onChange={(e) => setCategoryId(e.target.value)}
-                  className="mt-0.5 h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm"
+                  className="mt-0.5 h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 >
                   {renderCategorySelectOptions()}
                 </select>
@@ -518,7 +518,7 @@ export function TransactionForm({
             placeholder={t('ledger.amountPlaceholder')}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            className="mt-0.5 h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm tabular-nums"
+            className="mt-0.5 h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm tabular-nums text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
           />
         </label>
 
@@ -533,7 +533,7 @@ export function TransactionForm({
             placeholder={t('tags.fieldPlaceholder')}
             value={tagsText}
             onChange={(e) => setTagsText(e.target.value)}
-            className="mt-0.5 h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm"
+            className="mt-0.5 h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
           />
           <datalist id={tagDatalistId}>
             {tags.map((tg) => (
@@ -552,7 +552,7 @@ export function TransactionForm({
             placeholder={t('ledger.memoPlaceholder')}
             value={memo}
             onChange={(e) => setMemo(e.target.value)}
-            className="mt-0.5 h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm"
+            className="mt-0.5 h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
           />
         </label>
       </div>
@@ -592,7 +592,7 @@ export function TransactionForm({
                 data-testid={`${testIdPrefix}-split-category-${idx}`}
                 value={row.categoryId}
                 onChange={(e) => updateSplit(idx, { categoryId: e.target.value })}
-                className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm"
+                className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               >
                 {renderCategorySelectOptions()}
               </select>
@@ -605,7 +605,7 @@ export function TransactionForm({
                 placeholder={t('ledger.amountPlaceholder')}
                 value={row.amount}
                 onChange={(e) => updateSplit(idx, { amount: e.target.value })}
-                className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm tabular-nums"
+                className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm tabular-nums text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
               <input
                 type="text"
@@ -613,7 +613,7 @@ export function TransactionForm({
                 placeholder={t('ledger.memoPlaceholder')}
                 value={row.memo}
                 onChange={(e) => updateSplit(idx, { memo: e.target.value })}
-                className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm"
+                className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
               <Button
                 type="button"
