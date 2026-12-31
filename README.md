@@ -56,3 +56,7 @@ pnpm test:e2e
 * [ ] **Phase 4:** Reports & Net Worth Tracking
 * [ ] **Phase 5:** Cross-Workspace Helpers, Kids Mode & Multi-Currency
 * [ ] **Phase 6:** Ghostfolio Sync, Optional Importers (Wallos/Quicken/Bank) & Hardening
+
+## License
+
+Licensed under the [GNU Affero General Public License v3.0](./LICENSE).
