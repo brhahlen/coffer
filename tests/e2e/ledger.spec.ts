@@ -131,7 +131,15 @@ test.describe('Coffer Phase 1 core ledger flows', () => {
     await expect(page.getByTestId('ledger-running-balance').first()).toContainText('600.00');
 
     page.once('dialog', (dialog) => dialog.accept());
-    await page.getByTestId('delete-tx-button').first().click();
+    await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().includes('/api/transactions/') &&
+          r.request().method() === 'DELETE' &&
+          r.ok(),
+      ),
+      page.getByTestId('delete-tx-button').first().click(),
+    ]);
 
     // After deleting one transfer leg, Savings returns to 500.00 and Checking returns to 897.50
     await page.goto('/accounts');
@@ -160,6 +168,9 @@ test.describe('Coffer Phase 1 core ledger flows', () => {
       page.waitForResponse((r) => r.url().endsWith('/api/workspaces') && r.status() === 201),
       page.getByRole('button', { name: 'Create workspace' }).click(),
     ]);
+    await expect(
+      page.getByRole('heading', { name: `Members of ${sharedBookName}` }),
+    ).toBeVisible();
     await expect(page.getByTestId('workspace-members-list')).toContainText('alex@coffer.local');
 
     await page.getByPlaceholder('member@example.com').fill('sam@coffer.local');

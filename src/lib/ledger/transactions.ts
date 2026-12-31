@@ -110,7 +110,7 @@ export async function listAccountsWithBalances(
   const sums = await db
     .select({
       accountId: transactions.accountId,
-      txSum: sql<string>`COALESCE(SUM(${transactions.amountCents}), 0)`,
+      txSum: sql<string>`COALESCE(SUM(${transactions.amountCents}), 0)::bigint`,
     })
     .from(transactions)
     .where(eq(transactions.workspaceId, workspaceId))
