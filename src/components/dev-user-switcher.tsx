@@ -11,8 +11,8 @@ interface DevUserSwitcherProps {
 }
 
 const DEV_OPTIONS = [
-  { key: 'ben', label: 'Ben', email: 'ben@coffer.local' },
-  { key: 'partner', label: 'Partner', email: 'partner@coffer.local' },
+  { key: 'alex', label: 'Alex', email: 'alex@coffer.local' },
+  { key: 'sam', label: 'Sam', email: 'sam@coffer.local' },
 ] as const;
 
 export function DevUserSwitcher({
@@ -23,7 +23,7 @@ export function DevUserSwitcher({
   const t = useTranslations('auth');
   const [loadingKey, setLoadingKey] = useState<string | null>(null);
 
-  async function switchTo(userKey: 'ben' | 'partner') {
+  async function switchTo(userKey: 'alex' | 'sam') {
     setLoadingKey(userKey);
     try {
       const res = await fetch('/api/auth/dev-switch', {

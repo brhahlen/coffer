@@ -7,21 +7,21 @@ const OTHER_SECRET = new TextEncoder().encode('different-secret-key-at-least-32-
 describe('session JWT tokens', () => {
   it('signs and verifies a valid session payload', async () => {
     const token = await createSessionToken(
-      { userId: 'user-123', email: 'ben@coffer.local', name: 'Ben' },
+      { userId: 'user-123', email: 'alex@coffer.local', name: 'Alex' },
       SECRET,
       60,
     );
     const verified = await verifySessionToken(token, SECRET);
     expect(verified).toEqual({
       userId: 'user-123',
-      email: 'ben@coffer.local',
-      name: 'Ben',
+      email: 'alex@coffer.local',
+      name: 'Alex',
     });
   });
 
   it('rejects tokens signed with a different secret or tampered payloads', async () => {
     const token = await createSessionToken(
-      { userId: 'user-123', email: 'ben@coffer.local', name: 'Ben' },
+      { userId: 'user-123', email: 'alex@coffer.local', name: 'Alex' },
       SECRET,
       60,
     );
@@ -32,7 +32,7 @@ describe('session JWT tokens', () => {
 
   it('rejects expired tokens', async () => {
     const token = await createSessionToken(
-      { userId: 'user-123', email: 'ben@coffer.local', name: 'Ben' },
+      { userId: 'user-123', email: 'alex@coffer.local', name: 'Alex' },
       SECRET,
       -5,
     );

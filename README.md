@@ -27,7 +27,7 @@ pnpm db:migrate
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). With `AUTH_MODE=dev`, use the built-in **Ben / Partner** dev user switcher to test multi-user workspaces.
+Open [http://localhost:3000](http://localhost:3000). With `AUTH_MODE=dev`, use the built-in **Alex / Sam** dev user switcher to test multi-user workspaces.
 
 ### Verification Commands
 

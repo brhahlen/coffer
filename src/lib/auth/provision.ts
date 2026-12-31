@@ -9,17 +9,17 @@ export interface ProvisionUserInput {
 }
 
 export const DEV_USERS = {
-  ben: {
-    key: 'ben',
-    oidcSubject: 'dev:ben',
-    email: 'ben@coffer.local',
-    name: 'Ben',
+  alex: {
+    key: 'alex',
+    oidcSubject: 'dev:alex',
+    email: 'alex@coffer.local',
+    name: 'Alex',
   },
-  partner: {
-    key: 'partner',
-    oidcSubject: 'dev:partner',
-    email: 'partner@coffer.local',
-    name: 'Partner',
+  sam: {
+    key: 'sam',
+    oidcSubject: 'dev:sam',
+    email: 'sam@coffer.local',
+    name: 'Sam',
   },
 } as const;
 

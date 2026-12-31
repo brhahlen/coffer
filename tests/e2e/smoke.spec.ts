@@ -22,36 +22,36 @@ test.describe('Coffer Phase 0 smoke tests', () => {
     await page.goto('/');
     await expect(page).toHaveURL(/\/login$/);
 
-    // 2. Sign in as Ben via dev user switcher
-    await page.getByTestId('dev-switch-ben').click();
+    // 2. Sign in as Alex via dev user switcher
+    await page.getByTestId('dev-switch-alex').click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByTestId('welcome-heading')).toContainText('Ben');
-    await expect(page.getByTestId('workspace-list')).toContainText('Ben — Personal');
+    await expect(page.getByTestId('welcome-heading')).toContainText('Alex');
+    await expect(page.getByTestId('workspace-list')).toContainText('Alex — Personal');
     await expect(page.getByTestId('workspace-list')).toContainText('Shared Household');
 
     // Verify responsive shell landmark matches viewport
     if (isMobile) {
       await expect(page.getByTestId('mobile-bottom-nav')).toBeVisible();
     } else {
-      await expect(page.getByTestId('active-user-banner')).toContainText('Ben');
+      await expect(page.getByTestId('active-user-banner')).toContainText('Alex');
     }
 
-    // 3. Switch to Partner via header dev switcher
-    await page.getByTestId('dev-switch-partner').click();
-    await expect(page.getByTestId('welcome-heading')).toContainText('Partner');
-    await expect(page.getByTestId('workspace-list')).toContainText('Partner — Personal');
+    // 3. Switch to Sam via header dev switcher
+    await page.getByTestId('dev-switch-sam').click();
+    await expect(page.getByTestId('welcome-heading')).toContainText('Sam');
+    await expect(page.getByTestId('workspace-list')).toContainText('Sam — Personal');
 
     // 4. Toggle EN -> NL and verify persistence across reload
     await page.getByTestId('locale-toggle-en').click();
-    await expect(page.getByTestId('welcome-heading')).toContainText('Welcome, Partner');
+    await expect(page.getByTestId('welcome-heading')).toContainText('Welcome, Sam');
     await expect(page.getByTestId('money-sample')).toContainText('1,234.56');
 
     await page.getByTestId('locale-toggle-nl').click();
-    await expect(page.getByTestId('welcome-heading')).toContainText('Welkom, Partner');
+    await expect(page.getByTestId('welcome-heading')).toContainText('Welkom, Sam');
     await expect(page.getByTestId('money-sample')).toContainText('1.234,56');
 
     await page.reload();
-    await expect(page.getByTestId('welcome-heading')).toContainText('Welkom, Partner');
+    await expect(page.getByTestId('welcome-heading')).toContainText('Welkom, Sam');
 
     // 5. Sign out returns to /login
     await page.getByTestId('sign-out-button').click();
