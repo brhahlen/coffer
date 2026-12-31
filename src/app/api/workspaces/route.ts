@@ -46,7 +46,12 @@ export async function POST(request: NextRequest) {
   }
 
   const starterCategories = body.starterCategories ?? 'none';
-  if (starterCategories !== 'none' && starterCategories !== 'nl' && starterCategories !== 'en') {
+  if (
+    starterCategories !== 'none' &&
+    starterCategories !== 'starter' &&
+    starterCategories !== 'nl' &&
+    starterCategories !== 'en'
+  ) {
     return NextResponse.json({ error: 'Invalid starterCategories option' }, { status: 400 });
   }
 
@@ -63,8 +68,12 @@ export async function POST(request: NextRequest) {
       role: 'owner',
     });
 
-    if (starterCategories === 'nl' || starterCategories === 'en') {
-      await seedStarterCategories(tx, workspace.id, starterCategories);
+    if (starterCategories !== 'none') {
+      const seedLocale =
+        starterCategories === 'nl' || starterCategories === 'en'
+          ? starterCategories
+          : ctx.user.locale;
+      await seedStarterCategories(tx, workspace.id, seedLocale);
     }
 
     return workspace;

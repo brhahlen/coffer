@@ -3,97 +3,118 @@ import type { PgTransaction } from 'drizzle-orm/pg-core';
 import { categories, type CategoryKind } from '@/db/schema';
 import type { SupportedLocale } from '@/lib/money';
 
-export interface CategoryPresetGroup {
-  name: string;
-  kind: CategoryKind;
-  children?: string[];
+export interface CategoryPresetLeaf {
+  key: string;
+  names: Record<SupportedLocale, string>;
 }
 
-export const STARTER_CATEGORY_PRESETS: Record<SupportedLocale, CategoryPresetGroup[]> = {
-  nl: [
-    { name: 'Salaris', kind: 'income' },
-    { name: 'Overige inkomsten', kind: 'income' },
-    {
-      name: 'Wonen',
-      kind: 'expense',
-      children: ['Huur / Hypotheek', 'Energie & Water', 'Internet & TV'],
-    },
-    {
-      name: 'Boodschappen & Eten',
-      kind: 'expense',
-      children: ['Boodschappen', 'Uit eten'],
-    },
-    {
-      name: 'Vervoer',
-      kind: 'expense',
-      children: ['Brandstof & OV', 'Auto & Verzekering'],
-    },
-    {
-      name: 'Abonnementen',
-      kind: 'expense',
-      children: ['Streaming & Software', 'Telecom'],
-    },
-    {
-      name: 'Persoonlijk',
-      kind: 'expense',
-      children: ['Zorg & Gezondheid', 'Winkelen', 'Vrije tijd'],
-    },
-    {
-      name: 'Sparen & Overig',
-      kind: 'expense',
-      children: ['Sparen', 'Overig'],
-    },
-  ],
-  en: [
-    { name: 'Salary', kind: 'income' },
-    { name: 'Other Income', kind: 'income' },
-    {
-      name: 'Housing',
-      kind: 'expense',
-      children: ['Rent / Mortgage', 'Utilities', 'Internet & TV'],
-    },
-    {
-      name: 'Food & Dining',
-      kind: 'expense',
-      children: ['Groceries', 'Dining Out'],
-    },
-    {
-      name: 'Transport',
-      kind: 'expense',
-      children: ['Fuel & Transit', 'Car & Insurance'],
-    },
-    {
-      name: 'Subscriptions',
-      kind: 'expense',
-      children: ['Streaming & Software', 'Phone & Mobile'],
-    },
-    {
-      name: 'Personal',
-      kind: 'expense',
-      children: ['Health & Medical', 'Shopping', 'Leisure'],
-    },
-    {
-      name: 'Savings & Other',
-      kind: 'expense',
-      children: ['Savings', 'Miscellaneous'],
-    },
-  ],
-};
+export interface CategoryPresetGroup extends CategoryPresetLeaf {
+  kind: CategoryKind;
+  children?: CategoryPresetLeaf[];
+}
+
+export const STARTER_CATEGORIES: CategoryPresetGroup[] = [
+  { key: 'income_salary', kind: 'income', names: { nl: 'Salaris', en: 'Salary' } },
+  { key: 'income_other', kind: 'income', names: { nl: 'Overige inkomsten', en: 'Other Income' } },
+  {
+    key: 'expense_housing',
+    kind: 'expense',
+    names: { nl: 'Wonen', en: 'Housing' },
+    children: [
+      { key: 'expense_housing_rent', names: { nl: 'Huur / Hypotheek', en: 'Rent / Mortgage' } },
+      { key: 'expense_housing_utilities', names: { nl: 'Energie & Water', en: 'Utilities' } },
+      { key: 'expense_housing_internet', names: { nl: 'Internet & TV', en: 'Internet & TV' } },
+    ],
+  },
+  {
+    key: 'expense_food',
+    kind: 'expense',
+    names: { nl: 'Boodschappen & Eten', en: 'Food & Dining' },
+    children: [
+      { key: 'expense_food_groceries', names: { nl: 'Boodschappen', en: 'Groceries' } },
+      { key: 'expense_food_dining', names: { nl: 'Uit eten', en: 'Dining Out' } },
+    ],
+  },
+  {
+    key: 'expense_transport',
+    kind: 'expense',
+    names: { nl: 'Vervoer', en: 'Transport' },
+    children: [
+      { key: 'expense_transport_fuel', names: { nl: 'Brandstof & OV', en: 'Fuel & Transit' } },
+      { key: 'expense_transport_car', names: { nl: 'Auto & Verzekering', en: 'Car & Insurance' } },
+    ],
+  },
+  {
+    key: 'expense_subscriptions',
+    kind: 'expense',
+    names: { nl: 'Abonnementen', en: 'Subscriptions' },
+    children: [
+      {
+        key: 'expense_subscriptions_streaming',
+        names: { nl: 'Streaming & Software', en: 'Streaming & Software' },
+      },
+      { key: 'expense_subscriptions_telecom', names: { nl: 'Telecom', en: 'Phone & Mobile' } },
+    ],
+  },
+  {
+    key: 'expense_personal',
+    kind: 'expense',
+    names: { nl: 'Persoonlijk', en: 'Personal' },
+    children: [
+      { key: 'expense_personal_health', names: { nl: 'Zorg & Gezondheid', en: 'Health & Medical' } },
+      { key: 'expense_personal_shopping', names: { nl: 'Winkelen', en: 'Shopping' } },
+      { key: 'expense_personal_leisure', names: { nl: 'Vrije tijd', en: 'Leisure' } },
+    ],
+  },
+  {
+    key: 'expense_savings_other',
+    kind: 'expense',
+    names: { nl: 'Sparen & Overig', en: 'Savings & Other' },
+    children: [
+      { key: 'expense_savings_other_savings', names: { nl: 'Sparen', en: 'Savings' } },
+      { key: 'expense_savings_other_misc', names: { nl: 'Overig', en: 'Miscellaneous' } },
+    ],
+  },
+];
+
+const PRESET_BY_KEY = new Map<string, Record<SupportedLocale, string>>();
+for (const group of STARTER_CATEGORIES) {
+  PRESET_BY_KEY.set(group.key, group.names);
+  for (const child of group.children ?? []) {
+    PRESET_BY_KEY.set(child.key, child.names);
+  }
+}
 
 /**
- * Idempotently inserts starter category presets into a workspace when the user
- * explicitly opts in (either during workspace creation or from the empty-state prompt).
+ * Resolves a category's localized display name: starter categories with a presetKey
+ * translate automatically when toggling NL/EN; custom or renamed categories use their stored name.
+ */
+export function getCategoryDisplayName(
+  category: { name: string; presetKey?: string | null },
+  locale: SupportedLocale,
+): string {
+  if (category.presetKey) {
+    const localized = PRESET_BY_KEY.get(category.presetKey)?.[locale];
+    if (localized) return localized;
+  }
+  return category.name;
+}
+
+/**
+ * Idempotently inserts starter categories with presetKey set, and backfills presetKey on
+ * any matching Phase 1 starter rows that were created before presetKey existed.
  */
 export async function seedStarterCategories(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  dbOrTx: PgTransaction<any, any, any> | { select: any; insert: any },
+  dbOrTx: PgTransaction<any, any, any> | { select: any; insert: any; update: any },
   workspaceId: string,
-  locale: SupportedLocale,
+  locale: SupportedLocale = 'nl',
 ): Promise<number> {
   const existing = (await dbOrTx
     .select({
       id: categories.id,
       name: categories.name,
+      presetKey: categories.presetKey,
       kind: categories.kind,
       parentId: categories.parentId,
     })
@@ -101,29 +122,50 @@ export async function seedStarterCategories(
     .where(eq(categories.workspaceId, workspaceId))) as Array<{
     id: string;
     name: string;
+    presetKey: string | null;
     kind: CategoryKind;
     parentId: string | null;
   }>;
 
-  const existingParents = new Map<string, string>();
-  const existingChildren = new Set<string>();
+  const byPresetKey = new Map<string, string>();
+  const existingParentsByName = new Map<string, { id: string; presetKey: string | null }>();
+  const existingChildrenByName = new Map<string, { id: string; presetKey: string | null }>();
 
   for (const row of existing) {
-    const key = `${row.kind}:${row.name.trim().toLowerCase()}`;
+    if (row.presetKey) {
+      byPresetKey.set(row.presetKey, row.id);
+    }
+    const lower = row.name.trim().toLowerCase();
     if (row.parentId === null) {
-      existingParents.set(key, row.id);
+      existingParentsByName.set(`${row.kind}:${lower}`, { id: row.id, presetKey: row.presetKey });
     } else {
-      existingChildren.add(`${row.parentId}:${row.name.trim().toLowerCase()}`);
+      existingChildrenByName.set(`${row.parentId}:${lower}`, {
+        id: row.id,
+        presetKey: row.presetKey,
+      });
     }
   }
 
   let inserted = 0;
-  const presets = STARTER_CATEGORY_PRESETS[locale];
 
-  for (let i = 0; i < presets.length; i += 1) {
-    const group = presets[i];
-    const parentKey = `${group.kind}:${group.name.toLowerCase()}`;
-    let parentId = existingParents.get(parentKey);
+  for (let i = 0; i < STARTER_CATEGORIES.length; i += 1) {
+    const group = STARTER_CATEGORIES[i];
+    let parentId = byPresetKey.get(group.key);
+
+    if (!parentId) {
+      const matched =
+        existingParentsByName.get(`${group.kind}:${group.names.nl.toLowerCase()}`) ??
+        existingParentsByName.get(`${group.kind}:${group.names.en.toLowerCase()}`);
+      if (matched) {
+        parentId = matched.id;
+        if (!matched.presetKey) {
+          await dbOrTx
+            .update(categories)
+            .set({ presetKey: group.key, updatedAt: new Date() })
+            .where(eq(categories.id, matched.id));
+        }
+      }
+    }
 
     if (!parentId) {
       const [created] = (await dbOrTx
@@ -131,33 +173,54 @@ export async function seedStarterCategories(
         .values({
           workspaceId,
           parentId: null,
-          name: group.name,
+          name: group.names[locale],
+          presetKey: group.key,
           kind: group.kind,
           sortOrder: i * 10,
         })
         .returning({ id: categories.id })) as Array<{ id: string }>;
       parentId = created.id;
-      existingParents.set(parentKey, parentId);
       inserted += 1;
     }
 
-    if (group.children) {
-      for (let j = 0; j < group.children.length; j += 1) {
-        const childName = group.children[j];
-        const childKey = `${parentId}:${childName.toLowerCase()}`;
-        if (existingChildren.has(childKey)) {
-          continue;
+    byPresetKey.set(group.key, parentId);
+
+    for (let j = 0; j < (group.children?.length ?? 0); j += 1) {
+      const child = group.children![j];
+      let childId = byPresetKey.get(child.key);
+
+      if (!childId) {
+        const matched =
+          existingChildrenByName.get(`${parentId}:${child.names.nl.toLowerCase()}`) ??
+          existingChildrenByName.get(`${parentId}:${child.names.en.toLowerCase()}`);
+        if (matched) {
+          childId = matched.id;
+          if (!matched.presetKey) {
+            await dbOrTx
+              .update(categories)
+              .set({ presetKey: child.key, updatedAt: new Date() })
+              .where(eq(categories.id, matched.id));
+          }
         }
-        await dbOrTx.insert(categories).values({
-          workspaceId,
-          parentId,
-          name: childName,
-          kind: group.kind,
-          sortOrder: j * 10,
-        });
-        existingChildren.add(childKey);
+      }
+
+      if (!childId) {
+        const [createdChild] = (await dbOrTx
+          .insert(categories)
+          .values({
+            workspaceId,
+            parentId,
+            name: child.names[locale],
+            presetKey: child.key,
+            kind: group.kind,
+            sortOrder: j * 10,
+          })
+          .returning({ id: categories.id })) as Array<{ id: string }>;
+        childId = createdChild.id;
         inserted += 1;
       }
+
+      byPresetKey.set(child.key, childId);
     }
   }
 

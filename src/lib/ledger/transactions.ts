@@ -5,8 +5,10 @@ import {
   accounts,
   categories,
   payees,
+  tags,
   transactions,
   transactionSplits,
+  transactionTags,
   type Account,
 } from '@/db/schema';
 import { assertMinorUnits } from '@/lib/money';
@@ -30,8 +32,14 @@ export interface TransactionSplitView {
   id: string;
   categoryId: string | null;
   categoryName: string | null;
+  categoryPresetKey: string | null;
   amountCents: number;
   memo: string | null;
+}
+
+export interface TransactionTagView {
+  id: string;
+  name: string;
 }
 
 export interface TransactionListItem {
@@ -50,6 +58,7 @@ export interface TransactionListItem {
   transferAccountName: string | null;
   createdAt: string;
   splits: TransactionSplitView[];
+  tags: TransactionTagView[];
   runningBalanceCents: number | null;
 }
 
@@ -66,6 +75,7 @@ export interface CreateStandardTransactionInput {
     amountCents: number; // signed minor units
     memo?: string | null;
   }>;
+  tagNames?: string[];
 }
 
 export interface CreateTransferInput {
@@ -75,6 +85,7 @@ export interface CreateTransferInput {
   date: string;
   amountCents: number; // positive minor units
   memo?: string | null;
+  tagNames?: string[];
 }
 
 export type CreateTransactionInput = CreateStandardTransactionInput | CreateTransferInput;
@@ -82,6 +93,7 @@ export type CreateTransactionInput = CreateStandardTransactionInput | CreateTran
 export interface ListTransactionsFilter {
   workspaceId: string;
   accountId?: string | null;
+  tagId?: string | null;
   q?: string | null;
   from?: string | null;
   to?: string | null;
@@ -148,7 +160,19 @@ export async function listTransactions(
 
   const limit = Math.min(Math.max(filter.limit ?? 200, 1), 500);
 
-  const [txRows, wsAccounts, wsCategories, wsPayees] = await Promise.all([
+  if (filter.tagId) {
+    const taggedRows = await db
+      .select({ transactionId: transactionTags.transactionId })
+      .from(transactionTags)
+      .where(eq(transactionTags.tagId, filter.tagId));
+    const taggedIds = taggedRows.map((r) => r.transactionId);
+    if (taggedIds.length === 0) {
+      return [];
+    }
+    conditions.push(inArray(transactions.id, taggedIds));
+  }
+
+  const [txRows, wsAccounts, wsCategories, wsPayees, wsTags] = await Promise.all([
     db
       .select()
       .from(transactions)
@@ -158,33 +182,55 @@ export async function listTransactions(
     db.select().from(accounts).where(eq(accounts.workspaceId, filter.workspaceId)),
     db.select().from(categories).where(eq(categories.workspaceId, filter.workspaceId)),
     db.select().from(payees).where(eq(payees.workspaceId, filter.workspaceId)),
+    db.select().from(tags).where(eq(tags.workspaceId, filter.workspaceId)),
   ]);
 
   const accountMap = new Map(wsAccounts.map((a) => [a.id, a]));
   const categoryMap = new Map(wsCategories.map((c) => [c.id, c]));
   const payeeMap = new Map(wsPayees.map((p) => [p.id, p]));
+  const tagMap = new Map(wsTags.map((tg) => [tg.id, tg]));
 
   const txIds = txRows.map((t) => t.id);
-  const splitRows =
+  const [splitRows, txTagRows] =
     txIds.length > 0
-      ? await db
-          .select()
-          .from(transactionSplits)
-          .where(inArray(transactionSplits.transactionId, txIds))
-          .orderBy(asc(transactionSplits.sortOrder))
-      : [];
+      ? await Promise.all([
+          db
+            .select()
+            .from(transactionSplits)
+            .where(inArray(transactionSplits.transactionId, txIds))
+            .orderBy(asc(transactionSplits.sortOrder)),
+          db
+            .select()
+            .from(transactionTags)
+            .where(inArray(transactionTags.transactionId, txIds)),
+        ])
+      : [[], []];
 
   const splitsByTx = new Map<string, TransactionSplitView[]>();
   for (const s of splitRows) {
     const list = splitsByTx.get(s.transactionId) ?? [];
+    const cat = s.categoryId ? categoryMap.get(s.categoryId) : undefined;
     list.push({
       id: s.id,
       categoryId: s.categoryId,
-      categoryName: s.categoryId ? categoryMap.get(s.categoryId)?.name ?? null : null,
+      categoryName: cat?.name ?? null,
+      categoryPresetKey: cat?.presetKey ?? null,
       amountCents: s.amountCents,
       memo: s.memo,
     });
     splitsByTx.set(s.transactionId, list);
+  }
+
+  const tagsByTx = new Map<string, TransactionTagView[]>();
+  for (const tt of txTagRows) {
+    const tg = tagMap.get(tt.tagId);
+    if (!tg) continue;
+    const list = tagsByTx.get(tt.transactionId) ?? [];
+    list.push({ id: tg.id, name: tg.name });
+    tagsByTx.set(tt.transactionId, list);
+  }
+  for (const list of tagsByTx.values()) {
+    list.sort((a, b) => a.name.localeCompare(b.name));
   }
 
   // Compute running balance only when scoped to a single account (using all account rows for accuracy).
@@ -219,6 +265,7 @@ export async function listTransactions(
     const payee = tx.payeeId ? payeeMap.get(tx.payeeId) : undefined;
     const transferAcc = tx.transferAccountId ? accountMap.get(tx.transferAccountId) : undefined;
     const splits = splitsByTx.get(tx.id) ?? [];
+    const txTags = tagsByTx.get(tx.id) ?? [];
 
     if (needle) {
       const haystack = [
@@ -226,6 +273,7 @@ export async function listTransactions(
         tx.memo ?? '',
         acc.name,
         transferAcc?.name ?? '',
+        ...txTags.map((tg) => tg.name),
         ...splits.map((s) => `${s.categoryName ?? ''} ${s.memo ?? ''}`),
       ]
         .join(' ')
@@ -251,6 +299,7 @@ export async function listTransactions(
       transferAccountName: transferAcc?.name ?? null,
       createdAt: tx.createdAt.toISOString(),
       splits,
+      tags: txTags,
       runningBalanceCents: runningByTxId?.get(tx.id) ?? null,
     });
   }
@@ -344,6 +393,8 @@ export async function createTransaction(
         },
       ]);
 
+      await syncTransactionTags(tx, workspaceId, [outLeg.id, inLeg.id], input.tagNames ?? []);
+
       return { id: outLeg.id, transferGroupId };
     }
 
@@ -414,6 +465,8 @@ export async function createTransaction(
         sortOrder: index,
       })),
     );
+
+    await syncTransactionTags(tx, workspaceId, [created.id], input.tagNames ?? []);
 
     return { id: created.id, transferGroupId: null };
   });
@@ -530,6 +583,8 @@ export async function updateTransaction(
         },
       ]);
 
+      await syncTransactionTags(tx, workspaceId, [outLeg.id, inLeg.id], input.tagNames ?? []);
+
       return { id: outLeg.id, transferGroupId: existing.transferGroupId };
     }
 
@@ -601,6 +656,8 @@ export async function updateTransaction(
         sortOrder: index,
       })),
     );
+
+    await syncTransactionTags(tx, workspaceId, [existing.id], input.tagNames ?? []);
 
     return { id: existing.id, transferGroupId: null };
   });
@@ -683,4 +740,49 @@ async function upsertPayee(
     .returning({ id: payees.id })) as Array<{ id: string }>;
 
   return created.id;
+}
+
+async function syncTransactionTags(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  tx: any,
+  workspaceId: string,
+  transactionIds: string[],
+  tagNames: string[],
+): Promise<void> {
+  if (transactionIds.length === 0) return;
+
+  await tx
+    .delete(transactionTags)
+    .where(inArray(transactionTags.transactionId, transactionIds));
+
+  if (tagNames.length === 0) return;
+
+  const tagIds: string[] = [];
+  for (const rawName of tagNames) {
+    const trimmed = rawName.trim().replace(/^#+/, '').replace(/\s+/g, ' ');
+    if (!trimmed) continue;
+    const normalized = normalizeName(trimmed);
+    const [existing] = (await tx
+      .select({ id: tags.id })
+      .from(tags)
+      .where(and(eq(tags.workspaceId, workspaceId), eq(tags.normalizedName, normalized)))
+      .limit(1)) as Array<{ id: string }>;
+
+    if (existing) {
+      tagIds.push(existing.id);
+    } else {
+      const [created] = (await tx
+        .insert(tags)
+        .values({ workspaceId, name: trimmed, normalizedName: normalized })
+        .returning({ id: tags.id })) as Array<{ id: string }>;
+      tagIds.push(created.id);
+    }
+  }
+
+  if (tagIds.length === 0) return;
+
+  const pairs = transactionIds.flatMap((txId) =>
+    tagIds.map((tagId) => ({ transactionId: txId, tagId })),
+  );
+  await tx.insert(transactionTags).values(pairs).onConflictDoNothing();
 }

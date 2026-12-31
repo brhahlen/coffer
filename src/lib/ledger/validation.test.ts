@@ -77,7 +77,11 @@ describe('ledger validation helpers', () => {
       toAccountId: ACC_B,
       date: '2026-03-10',
       amount: '125,50',
+      tagNames: ['#recurring', '  Vacation  ', 'RECURRING'],
     });
     expect(okTransfer.ok).toBe(true);
+    if (okTransfer.ok) {
+      expect(okTransfer.data.tagNames).toEqual(['recurring', 'Vacation']);
+    }
   });
 });

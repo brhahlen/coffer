@@ -12,6 +12,7 @@ export async function GET(request: NextRequest) {
 
   const params = request.nextUrl.searchParams;
   const accountIdParam = params.get('accountId');
+  const tagIdParam = params.get('tagId') ?? params.get('tag');
   const fromParam = params.get('from');
   const toParam = params.get('to');
   const q = params.get('q');
@@ -19,6 +20,9 @@ export async function GET(request: NextRequest) {
 
   if (accountIdParam && !isUuid(accountIdParam)) {
     return NextResponse.json({ error: 'Invalid accountId' }, { status: 400 });
+  }
+  if (tagIdParam && !isUuid(tagIdParam)) {
+    return NextResponse.json({ error: 'Invalid tagId' }, { status: 400 });
   }
   if (fromParam && !isIsoDate(fromParam)) {
     return NextResponse.json({ error: 'Invalid from date' }, { status: 400 });
@@ -31,6 +35,7 @@ export async function GET(request: NextRequest) {
   const items = await listTransactions({
     workspaceId: auth.workspace.id,
     accountId: accountIdParam,
+    tagId: tagIdParam,
     from: fromParam,
     to: toParam,
     q,

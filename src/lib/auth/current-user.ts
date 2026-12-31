@@ -16,6 +16,7 @@ export type WorkspaceWithRole = Workspace & { role: WorkspaceRole };
 
 export interface AuthenticatedContext {
   user: User;
+  displayName: string;
   workspaces: WorkspaceWithRole[];
   activeWorkspace: WorkspaceWithRole | null;
 }
@@ -59,6 +60,7 @@ export async function getCurrentUser(): Promise<AuthenticatedContext | null> {
 
   return {
     user,
+    displayName: user.preferredName?.trim() || user.name,
     workspaces: userWorkspaces,
     activeWorkspace,
   };

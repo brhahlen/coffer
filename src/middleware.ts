@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth/session';
 
-const PUBLIC_PATHS = ['/login', '/api/health', '/api/auth', '/api/locale', '/manifest.webmanifest', '/sw.js', '/icons', '/favicon.ico'];
+const PUBLIC_PATHS = ['/login', '/api/health', '/api/auth', '/api/locale', '/api/theme', '/manifest.webmanifest', '/sw.js', '/icons', '/favicon.ico'];
 
 function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));

@@ -2,9 +2,40 @@ import type { CreateTransactionInput } from './transactions';
 import {
   isIsoDate,
   isUuid,
+  normalizeName,
   parseMinorUnitsInput,
   parseOptionalMemo,
 } from './validation';
+
+function parseTagNames(raw: unknown): { ok: true; tagNames: string[] } | { ok: false; error: string } {
+  if (raw === undefined || raw === null) {
+    return { ok: true, tagNames: [] };
+  }
+  if (!Array.isArray(raw)) {
+    return { ok: false, error: 'tagNames must be an array of strings' };
+  }
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') {
+      return { ok: false, error: 'Each tag must be a string' };
+    }
+    const cleaned = item.trim().replace(/^#+/, '').replace(/\s+/g, ' ');
+    if (!cleaned) continue;
+    if (cleaned.length > 40) {
+      return { ok: false, error: 'Tag name must be 40 characters or fewer' };
+    }
+    const norm = normalizeName(cleaned);
+    if (!seen.has(norm)) {
+      seen.add(norm);
+      result.push(cleaned);
+    }
+    if (result.length > 10) {
+      return { ok: false, error: 'A transaction can have at most 10 tags' };
+    }
+  }
+  return { ok: true, tagNames: result };
+}
 
 export function parseTransactionBody(
   body: Record<string, unknown> | null,
@@ -36,6 +67,11 @@ export function parseTransactionBody(
     return { ok: false, error: 'Invalid memo' };
   }
 
+  const parsedTags = parseTagNames(body.tagNames);
+  if (!parsedTags.ok) {
+    return parsedTags;
+  }
+
   if (kind === 'transfer') {
     if (!isUuid(body.toAccountId)) {
       return { ok: false, error: 'Valid toAccountId is required for transfers' };
@@ -52,6 +88,7 @@ export function parseTransactionBody(
         date: body.date,
         amountCents: rawAmount,
         memo: memo ?? null,
+        tagNames: parsedTags.tagNames,
       },
     };
   }
@@ -132,6 +169,7 @@ export function parseTransactionBody(
       memo: memo ?? null,
       categoryId,
       splits,
+      tagNames: parsedTags.tagNames,
     },
   };
 }

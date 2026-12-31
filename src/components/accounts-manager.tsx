@@ -138,13 +138,13 @@ export function AccountsManager({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             {t('accounts.title')}
           </h1>
-          <p className="mt-1 text-sm text-slate-600">{t('accounts.subtitle')}</p>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t('accounts.subtitle')}</p>
         </div>
 
-        <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600">
+        <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
           <input
             type="checkbox"
             checked={showArchived}
@@ -156,25 +156,27 @@ export function AccountsManager({
       </div>
 
       {!canEdit && (
-        <div className="rounded-lg border border-slate-200 bg-slate-100 px-3.5 py-2 text-xs text-slate-700">
+        <div className="rounded-lg border border-slate-200 bg-slate-100 px-3.5 py-2 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300">
           {t('common.readOnlyHint')}
         </div>
       )}
 
       {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200">
           {error}
         </div>
       )}
 
       {canEdit && (
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <h2 className="mb-3 text-sm font-semibold text-slate-900">
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="mb-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
             {t('accounts.createTitle')}
           </h2>
           <form onSubmit={handleCreate} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <label className="block lg:col-span-2">
-              <span className="text-xs font-medium text-slate-700">{t('accounts.nameLabel')}</span>
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                {t('accounts.nameLabel')}
+              </span>
               <input
                 type="text"
                 required
@@ -186,7 +188,9 @@ export function AccountsManager({
               />
             </label>
             <label className="block">
-              <span className="text-xs font-medium text-slate-700">{t('accounts.typeLabel')}</span>
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                {t('accounts.typeLabel')}
+              </span>
               <select
                 data-testid="account-type-select"
                 value={type}
@@ -201,7 +205,7 @@ export function AccountsManager({
               </select>
             </label>
             <label className="block">
-              <span className="text-xs font-medium text-slate-700">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                 {t('accounts.openingBalanceLabel')} ({workspaceCurrency})
               </span>
               <input
@@ -216,7 +220,7 @@ export function AccountsManager({
               />
             </label>
             <label className="block">
-              <span className="text-xs font-medium text-slate-700">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                 {t('accounts.openingDateLabel')}
               </span>
               <input
@@ -236,11 +240,11 @@ export function AccountsManager({
         </section>
       )}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         {visibleAccounts.length === 0 ? (
-          <p className="text-sm text-slate-500">{t('accounts.empty')}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{t('accounts.empty')}</p>
         ) : (
-          <ul className="divide-y divide-slate-100" data-testid="accounts-list">
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800" data-testid="accounts-list">
             {visibleAccounts.map((acc) => (
               <li key={acc.id} className="py-3">
                 {editingId === acc.id ? (
@@ -292,20 +296,20 @@ export function AccountsManager({
                       <div className="flex items-center gap-2">
                         <Link
                           href={`/ledger?account=${acc.id}`}
-                          className="text-sm font-semibold text-slate-900 hover:text-emerald-700 hover:underline"
+                          className="text-sm font-semibold text-slate-900 hover:text-emerald-700 hover:underline dark:text-slate-100 dark:hover:text-emerald-400"
                         >
                           {acc.name}
                         </Link>
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                           {t(`accounts.types.${acc.type}`)}
                         </span>
                         {acc.isArchived && (
-                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-800">
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                             {t('common.archivedBadge')}
                           </span>
                         )}
                       </div>
-                      <div className="mt-0.5 text-xs text-slate-500">
+                      <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                         {t('accounts.openingBalanceMeta', {
                           amount: formatCents(acc.openingBalanceCents, locale, acc.currency),
                           date: acc.openingBalanceDate,
@@ -315,12 +319,14 @@ export function AccountsManager({
 
                     <div className="flex items-center gap-3">
                       <div className="text-right">
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
                           {t('accounts.currentBalance')}
                         </div>
                         <div
                           className={`text-sm font-semibold tabular-nums ${
-                            acc.currentBalanceCents < 0 ? 'text-rose-700' : 'text-slate-900'
+                            acc.currentBalanceCents < 0
+                              ? 'text-rose-700 dark:text-rose-400'
+                              : 'text-slate-900 dark:text-slate-100'
                           }`}
                           data-testid={`account-balance-${acc.name}`}
                         >

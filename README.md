@@ -51,6 +51,7 @@ pnpm test:e2e
 
 * [x] **Phase 0:** Foundation, Drizzle + PostgreSQL 18, Authentik OIDC, NL/EN PWA shell, Dockerfile & GHCR CI/CD
 * [x] **Phase 1:** Workspaces, Accounts, Categories, Payees, Splits & Fast Manual Entry
+* [x] **Phase 1.1:** Desktop Accounts Sidebar, Dark Mode, User Menu, Auto-Translating Categories & Tags
 * [ ] **Phase 2:** Recurrence Engine, Look-Ahead Calendar & Wallos-Style Subscriptions
 * [ ] **Phase 3:** Monthly Budgets, Savings Goals & Safe-to-Spend Dashboard
 * [ ] **Phase 4:** Reports & Net Worth Tracking
