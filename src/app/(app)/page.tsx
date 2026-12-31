@@ -35,12 +35,15 @@ export default async function OverviewPage() {
       <section className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1
-            className="text-2xl font-semibold tracking-tight text-slate-900"
+            className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100"
             data-testid="welcome-heading"
           >
-            {t('overview.welcome', { name: ctx.user.name })}
+            {t('overview.welcome', { name: ctx.displayName })}
           </h1>
-          <p className="mt-1 text-sm text-slate-600" data-testid="active-workspace-subtitle">
+          <p
+            className="mt-1 text-sm text-slate-600 dark:text-slate-400"
+            data-testid="active-workspace-subtitle"
+          >
             {t('overview.subtitle', { workspace: activeWs.name })}
           </p>
         </div>
@@ -49,7 +52,7 @@ export default async function OverviewPage() {
           {canEdit && (
             <Link
               href="/ledger"
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-emerald-700 px-3.5 text-sm font-medium text-white hover:bg-emerald-800"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-emerald-700 px-3.5 text-sm font-medium text-white hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>{t('overview.quickAdd')}</span>
@@ -57,14 +60,14 @@ export default async function OverviewPage() {
           )}
           <Link
             href="/accounts"
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <Landmark className="h-4 w-4" aria-hidden="true" />
             <span>{t('overview.manageAccounts')}</span>
           </Link>
           <Link
             href="/categories"
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <Tags className="h-4 w-4" aria-hidden="true" />
             <span>{t('overview.manageCategories')}</span>
@@ -72,49 +75,51 @@ export default async function OverviewPage() {
         </div>
       </section>
 
-      {/* Summary card */}
+      {/* Summary cards */}
       <section className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-            <Wallet className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <Wallet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
             <span>{t('overview.totalBalance')}</span>
           </div>
           <p
-            className="mt-2 text-2xl font-semibold tabular-nums text-slate-900"
+            className="mt-2 text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100"
             data-testid="total-balance"
           >
             {formatCents(totalBalanceCents, locale, activeWs.currency)}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             {t('overview.accountsCount', { count: accounts.length })}
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-2 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-              <h2 className="text-sm font-semibold text-slate-900">
+              <BookOpen className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {t('overview.workspacesTitle')}
               </h2>
             </div>
             <Link
               href="/workspaces"
-              className="text-xs font-medium text-emerald-700 hover:underline"
+              className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
             >
               {t('overview.manageWorkspaces')}
             </Link>
           </div>
-          <ul className="divide-y divide-slate-100" data-testid="workspace-list">
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800" data-testid="workspace-list">
             {ctx.workspaces.map((ws) => (
               <li key={ws.id} className="flex items-center justify-between gap-2 py-1.5">
                 <div className="min-w-0">
-                  <span className="truncate text-sm font-medium text-slate-900">{ws.name}</span>
-                  <span className="ml-2 text-xs text-slate-500">
+                  <span className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                    {ws.name}
+                  </span>
+                  <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">
                     {t(`overview.workspaceType.${ws.type}`)}
                   </span>
                 </div>
-                <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+                <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                   {t(`overview.workspaceRole.${ws.role}`)}
                 </span>
               </li>
@@ -124,34 +129,41 @@ export default async function OverviewPage() {
       </section>
 
       {/* Active accounts */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-900">{t('overview.accountsTitle')}</h2>
-          <Link href="/accounts" className="text-xs font-medium text-emerald-700 hover:underline">
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            {t('overview.accountsTitle')}
+          </h2>
+          <Link
+            href="/accounts"
+            className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+          >
             {t('overview.manageAccounts')}
           </Link>
         </div>
         {accounts.length === 0 ? (
-          <p className="text-sm text-slate-500">{t('overview.accountsEmpty')}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{t('overview.accountsEmpty')}</p>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {accounts.map((acc) => (
               <Link
                 key={acc.id}
                 href={`/ledger?account=${acc.id}`}
-                className="group rounded-lg border border-slate-200 p-3.5 transition-colors hover:border-emerald-300 hover:bg-emerald-50/30"
+                className="group rounded-lg border border-slate-200 p-3.5 transition-colors hover:border-emerald-300 hover:bg-emerald-50/30 dark:border-slate-800 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/30"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-medium text-slate-900 group-hover:text-emerald-900">
+                  <span className="truncate text-sm font-medium text-slate-900 group-hover:text-emerald-900 dark:text-slate-100 dark:group-hover:text-emerald-300">
                     {acc.name}
                   </span>
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                     {t(`accounts.types.${acc.type}`)}
                   </span>
                 </div>
                 <p
                   className={`mt-2 text-lg font-semibold tabular-nums ${
-                    acc.currentBalanceCents < 0 ? 'text-rose-700' : 'text-slate-900'
+                    acc.currentBalanceCents < 0
+                      ? 'text-rose-700 dark:text-rose-400'
+                      : 'text-slate-900 dark:text-slate-100'
                   }`}
                 >
                   {formatCents(acc.currentBalanceCents, locale, acc.currency)}
@@ -163,21 +175,23 @@ export default async function OverviewPage() {
       </section>
 
       {/* Recent transactions */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-900">{t('overview.recentTitle')}</h2>
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            {t('overview.recentTitle')}
+          </h2>
           <Link
             href="/ledger"
-            className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
           >
             <span>{t('overview.viewAllLedger')}</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
         {recentTx.length === 0 ? (
-          <p className="text-sm text-slate-500">{t('overview.recentEmpty')}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{t('overview.recentEmpty')}</p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {recentTx.map((tx) => {
               const title = tx.transferAccountName
                 ? tx.amountCents < 0
@@ -187,14 +201,18 @@ export default async function OverviewPage() {
               return (
                 <li key={tx.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                   <div className="min-w-0">
-                    <div className="truncate font-medium text-slate-900">{title}</div>
-                    <div className="text-xs text-slate-500">
+                    <div className="truncate font-medium text-slate-900 dark:text-slate-100">
+                      {title}
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
                       {tx.date} · {tx.accountName}
                     </div>
                   </div>
                   <span
                     className={`shrink-0 font-semibold tabular-nums ${
-                      tx.amountCents < 0 ? 'text-slate-900' : 'text-emerald-700'
+                      tx.amountCents < 0
+                        ? 'text-slate-900 dark:text-slate-100'
+                        : 'text-emerald-700 dark:text-emerald-400'
                     }`}
                   >
                     {formatCents(tx.amountCents, locale, tx.accountCurrency)}

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('Coffer Phase 0 smoke tests', () => {
+test.describe('Coffer shell, user menu, theme & locale smoke tests', () => {
   test('health endpoint and PWA manifest respond cleanly', async ({ request }) => {
     const health = await request.get('/api/health');
     expect(health.status()).toBe(200);
@@ -14,7 +14,7 @@ test.describe('Coffer Phase 0 smoke tests', () => {
     expect(data.start_url).toBe('/');
   });
 
-  test('redirects unauthenticated users, signs in via dev switcher, switches user, and persists NL/EN toggle', async ({
+  test('redirects unauthenticated users, signs in, switches user, updates preferred name, toggles dark mode & NL/EN', async ({
     page,
     isMobile,
   }) => {
@@ -33,18 +33,47 @@ test.describe('Coffer Phase 0 smoke tests', () => {
     if (isMobile) {
       await expect(page.getByTestId('mobile-bottom-nav')).toBeVisible();
     } else {
+      await expect(page.getByTestId('accounts-sidebar')).toBeVisible();
       await expect(page.getByTestId('active-user-banner')).toContainText('Alex');
     }
 
     // 3. Switch to Sam via header dev switcher
-    await page.getByTestId('dev-switch-sam').click();
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/api/auth/dev-switch') && r.ok()),
+      page.getByTestId('dev-switch-sam').click(),
+    ]);
     await expect(page.getByTestId('welcome-heading')).toContainText('Sam');
     await expect(page.getByTestId('workspace-list')).toContainText('Sam — Personal');
 
-    // 4. Toggle EN -> NL and verify persistence across reload
+    // 4. Open User menu: update preferred display name, toggle EN -> NL & dark mode
+    await page.getByTestId('user-menu-trigger').click();
+    await expect(page.getByTestId('user-menu-panel')).toBeVisible();
+
     await page.getByTestId('locale-toggle-en').click();
     await expect(page.getByTestId('welcome-heading')).toContainText('Welcome, Sam');
     await expect(page.getByTestId('total-balance')).toContainText('.00');
+
+    await page.getByTestId('preferred-name-input').fill('Sammy');
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/api/user/profile') && r.ok()),
+      page.getByTestId('preferred-name-save').click(),
+    ]);
+    await expect(page.getByTestId('welcome-heading')).toContainText('Welcome, Sammy');
+
+    // Reset preferred name back to default so subsequent runs see "Sam"
+    await page.getByTestId('preferred-name-input').fill('');
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/api/user/profile') && r.ok()),
+      page.getByTestId('preferred-name-save').click(),
+    ]);
+    await expect(page.getByTestId('welcome-heading')).toContainText('Welcome, Sam');
+
+    // Toggle dark mode and NL locale, then verify persistence across reload
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/api/theme') && r.ok()),
+      page.getByTestId('theme-toggle-dark').click(),
+    ]);
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 
     await page.getByTestId('locale-toggle-nl').click();
     await expect(page.getByTestId('welcome-heading')).toContainText('Welkom, Sam');
@@ -52,8 +81,10 @@ test.describe('Coffer Phase 0 smoke tests', () => {
 
     await page.reload();
     await expect(page.getByTestId('welcome-heading')).toContainText('Welkom, Sam');
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 
-    // 5. Sign out returns to /login
+    // 5. Sign out from User menu returns to /login
+    await page.getByTestId('user-menu-trigger').click();
     await page.getByTestId('sign-out-button').click();
     await expect(page).toHaveURL(/\/login$/);
   });

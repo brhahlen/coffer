@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useId, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { CategoryKind } from '@/db/schema';
+import { getCategoryDisplayName } from '@/lib/ledger/presets';
 import type { TransactionListItem } from '@/lib/ledger/transactions';
 import { formatCents, parseAmountToCents, type SupportedLocale } from '@/lib/money';
 
@@ -18,6 +19,7 @@ export interface FormCategoryOption {
   id: string;
   parentId: string | null;
   name: string;
+  presetKey: string | null;
   kind: CategoryKind;
 }
 
@@ -25,6 +27,11 @@ export interface FormPayeeOption {
   id: string;
   name: string;
   defaultCategoryId: string | null;
+}
+
+export interface FormTagOption {
+  id: string;
+  name: string;
 }
 
 interface SplitDraft {
@@ -38,6 +45,7 @@ interface TransactionFormProps {
   accounts: FormAccountOption[];
   categories: FormCategoryOption[];
   payees: FormPayeeOption[];
+  tags: FormTagOption[];
   defaultDate: string;
   defaultAccountId?: string;
   locale: SupportedLocale;
@@ -65,10 +73,18 @@ function tryParsePositiveCents(raw: string): number | null {
   }
 }
 
+function splitTagInput(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((part) => part.trim().replace(/^#+/, ''))
+    .filter(Boolean);
+}
+
 export function TransactionForm({
   accounts,
   categories,
   payees,
+  tags,
   defaultDate,
   defaultAccountId,
   locale,
@@ -80,7 +96,8 @@ export function TransactionForm({
   onCancel,
 }: TransactionFormProps) {
   const t = useTranslations();
-  const datalistId = useId();
+  const payeeDatalistId = useId();
+  const tagDatalistId = useId();
   const isEditing = Boolean(initialTransaction);
   const isEditingTransfer = Boolean(initialTransaction?.transferGroupId);
 
@@ -118,8 +135,13 @@ export function TransactionForm({
     initialTransaction ? centsToPlainInput(initialTransaction.amountCents, locale) : '',
   );
   const [memo, setMemo] = useState(initialTransaction?.memo ?? '');
+  const [tagsText, setTagsText] = useState(
+    initialTransaction?.tags?.map((tg) => tg.name).join(', ') ?? '',
+  );
   const [useSplits, setUseSplits] = useState(
-    Boolean(initialTransaction && !initialTransaction.transferGroupId && initialTransaction.splits.length > 1),
+    Boolean(
+      initialTransaction && !initialTransaction.transferGroupId && initialTransaction.splits.length > 1,
+    ),
   );
   const [splits, setSplits] = useState<SplitDraft[]>(() => {
     if (initialTransaction && initialTransaction.splits.length > 1) {
@@ -208,20 +230,21 @@ export function TransactionForm({
       <>
         <option value="">{t('ledger.uncategorized')}</option>
         {categoryOptions.parents.map((parent) => {
+          const parentLabel = getCategoryDisplayName(parent, locale);
           const kids = categoryOptions.childrenByParent.get(parent.id) ?? [];
           if (kids.length === 0) {
             return (
               <option key={parent.id} value={parent.id}>
-                {parent.name}
+                {parentLabel}
               </option>
             );
           }
           return (
-            <optgroup key={parent.id} label={parent.name}>
-              <option value={parent.id}>{parent.name}</option>
+            <optgroup key={parent.id} label={parentLabel}>
+              <option value={parent.id}>{parentLabel}</option>
               {kids.map((child) => (
                 <option key={child.id} value={child.id}>
-                  {child.name}
+                  {getCategoryDisplayName(child, locale)}
                 </option>
               ))}
             </optgroup>
@@ -241,12 +264,17 @@ export function TransactionForm({
     }
 
     if (useSplits && kind !== 'transfer' && splitRemainingCents !== 0) {
-      setError(t('ledger.splitRemaining', { amount: formatCents(splitRemainingCents ?? 0, locale, currency) }));
+      setError(
+        t('ledger.splitRemaining', {
+          amount: formatCents(splitRemainingCents ?? 0, locale, currency),
+        }),
+      );
       return;
     }
 
     setBusy(true);
     try {
+      const tagNames = splitTagInput(tagsText);
       const payload =
         kind === 'transfer'
           ? {
@@ -256,6 +284,7 @@ export function TransactionForm({
               date,
               amountCents: totalCents,
               memo: memo || null,
+              tagNames,
             }
           : {
               kind,
@@ -264,6 +293,7 @@ export function TransactionForm({
               amountCents: totalCents,
               payeeName: payeeName || null,
               memo: memo || null,
+              tagNames,
               ...(useSplits
                 ? {
                     splits: splits.map((s) => ({
@@ -296,12 +326,12 @@ export function TransactionForm({
         setCategoryId('');
         setAmount('');
         setMemo('');
+        setTagsText('');
         setUseSplits(false);
         setSplits([
           { key: 's-0', categoryId: '', amount: '', memo: '' },
           { key: 's-1', categoryId: '', amount: '', memo: '' },
         ]);
-        // Return focus immediately for fast consecutive keyboard entry
         setTimeout(() => {
           if (kind === 'transfer') {
             amountInputRef.current?.focus();
@@ -328,7 +358,7 @@ export function TransactionForm({
     <form onSubmit={handleSubmit} className="space-y-3" data-testid={testIdPrefix}>
       {/* Segmented type switcher */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-medium">
+        <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-medium dark:border-slate-700 dark:bg-slate-800">
           {(['expense', 'income', 'transfer'] as const).map((mode) => {
             const disabled =
               (isEditingTransfer && mode !== 'transfer') ||
@@ -349,10 +379,10 @@ export function TransactionForm({
                     }
                   }
                 }}
-                className={`rounded-md px-3 py-1.5 transition-colors disabled:opacity-40 ${
+                className={`rounded-md px-3 py-1.5 transition-colors disabled:opacity-40 cursor-pointer ${
                   kind === mode
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                 }`}
               >
                 {t(`ledger.kind.${mode}`)}
@@ -366,7 +396,7 @@ export function TransactionForm({
             type="button"
             data-testid={`${testIdPrefix}-split-toggle`}
             onClick={() => setUseSplits((prev) => !prev)}
-            className="text-xs font-medium text-emerald-700 hover:underline"
+            className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400 cursor-pointer"
           >
             {useSplits ? t('ledger.singleCategoryToggle') : t('ledger.splitToggle')}
           </button>
@@ -374,14 +404,16 @@ export function TransactionForm({
       </div>
 
       {error && (
-        <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+        <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200">
           {error}
         </div>
       )}
 
-      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
+      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-7">
         <label className="block">
-          <span className="text-[11px] font-medium text-slate-600">{t('ledger.dateLabel')}</span>
+          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+            {t('ledger.dateLabel')}
+          </span>
           <input
             type="date"
             required
@@ -393,7 +425,7 @@ export function TransactionForm({
         </label>
 
         <label className="block">
-          <span className="text-[11px] font-medium text-slate-600">
+          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
             {kind === 'transfer' ? t('ledger.fromAccountLabel') : t('ledger.accountLabel')}
           </span>
           <select
@@ -413,7 +445,7 @@ export function TransactionForm({
 
         {kind === 'transfer' ? (
           <label className="block lg:col-span-2">
-            <span className="text-[11px] font-medium text-slate-600">
+            <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
               {t('ledger.toAccountLabel')}
             </span>
             <select
@@ -435,20 +467,20 @@ export function TransactionForm({
         ) : (
           <>
             <label className="block">
-              <span className="text-[11px] font-medium text-slate-600">
+              <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
                 {t('ledger.payeeLabel')}
               </span>
               <input
                 ref={payeeInputRef}
                 type="text"
-                list={datalistId}
+                list={payeeDatalistId}
                 data-testid={`${testIdPrefix}-payee`}
                 placeholder={t('ledger.payeePlaceholder')}
                 value={payeeName}
                 onChange={(e) => handlePayeeChange(e.target.value)}
                 className="mt-0.5 h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm"
               />
-              <datalist id={datalistId}>
+              <datalist id={payeeDatalistId}>
                 {payees.map((p) => (
                   <option key={p.id} value={p.name} />
                 ))}
@@ -457,7 +489,7 @@ export function TransactionForm({
 
             {!useSplits && (
               <label className="block">
-                <span className="text-[11px] font-medium text-slate-600">
+                <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
                   {t('ledger.categoryLabel')}
                 </span>
                 <select
@@ -474,7 +506,7 @@ export function TransactionForm({
         )}
 
         <label className="block">
-          <span className="text-[11px] font-medium text-slate-600">
+          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
             {t('ledger.amountLabel')} ({currency})
           </span>
           <input
@@ -490,8 +522,30 @@ export function TransactionForm({
           />
         </label>
 
+        <label className="block">
+          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+            {t('tags.fieldLabel')}
+          </span>
+          <input
+            type="text"
+            list={tagDatalistId}
+            data-testid={`${testIdPrefix}-tags`}
+            placeholder={t('tags.fieldPlaceholder')}
+            value={tagsText}
+            onChange={(e) => setTagsText(e.target.value)}
+            className="mt-0.5 h-10 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm"
+          />
+          <datalist id={tagDatalistId}>
+            {tags.map((tg) => (
+              <option key={tg.id} value={tg.name} />
+            ))}
+          </datalist>
+        </label>
+
         <label className={useSplits ? 'block lg:col-span-2' : 'block'}>
-          <span className="text-[11px] font-medium text-slate-600">{t('ledger.memoLabel')}</span>
+          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+            {t('ledger.memoLabel')}
+          </span>
           <input
             type="text"
             data-testid={`${testIdPrefix}-memo`}
@@ -506,18 +560,20 @@ export function TransactionForm({
       {/* Split rows editor */}
       {useSplits && kind !== 'transfer' && (
         <div
-          className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3"
+          className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60"
           data-testid={`${testIdPrefix}-splits-panel`}
         >
           <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-slate-700">{t('ledger.splitToggle')}</span>
+            <span className="font-medium text-slate-700 dark:text-slate-300">
+              {t('ledger.splitToggle')}
+            </span>
             {splitRemainingCents !== null && (
               <span
                 data-testid={`${testIdPrefix}-split-status`}
                 className={
                   splitRemainingCents === 0
-                    ? 'font-medium text-emerald-700'
-                    : 'font-medium text-amber-700'
+                    ? 'font-medium text-emerald-700 dark:text-emerald-400'
+                    : 'font-medium text-amber-700 dark:text-amber-400'
                 }
               >
                 {splitRemainingCents === 0

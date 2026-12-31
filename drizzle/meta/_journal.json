@@ -15,6 +15,13 @@
       "when": 1798719090028,
       "tag": "0001_chemical_frank_castle",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798729805617,
+      "tag": "0002_kind_multiple_man",
+      "breakpoints": true
     }
   ]
 }

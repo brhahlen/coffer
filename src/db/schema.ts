@@ -41,6 +41,7 @@ export const users = pgTable('users', {
   oidcSubject: text('oidc_subject').notNull().unique(),
   email: text('email').notNull().unique(),
   name: text('name').notNull(),
+  preferredName: text('preferred_name'),
   locale: text('locale').$type<'nl' | 'en'>().notNull().default('nl'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -101,6 +102,7 @@ export const categories = pgTable(
       onDelete: 'set null',
     }),
     name: text('name').notNull(),
+    presetKey: text('preset_key'),
     kind: text('kind').$type<CategoryKind>().notNull().default('expense'),
     sortOrder: integer('sort_order').notNull().default(0),
     isArchived: boolean('is_archived').notNull().default(false),
@@ -184,6 +186,39 @@ export const transactionSplits = pgTable(
   ],
 );
 
+export const tags = pgTable(
+  'tags',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    normalizedName: text('normalized_name').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('tags_workspace_normalized_uidx').on(table.workspaceId, table.normalizedName),
+  ],
+);
+
+export const transactionTags = pgTable(
+  'transaction_tags',
+  {
+    transactionId: uuid('transaction_id')
+      .notNull()
+      .references(() => transactions.id, { onDelete: 'cascade' }),
+    tagId: uuid('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.transactionId, table.tagId] }),
+    index('transaction_tags_tag_idx').on(table.tagId),
+  ],
+);
+
 export type User = typeof users.$inferSelect;
 export type Workspace = typeof workspaces.$inferSelect;
 export type WorkspaceMember = typeof workspaceMembers.$inferSelect;
@@ -192,3 +227,5 @@ export type Category = typeof categories.$inferSelect;
 export type Payee = typeof payees.$inferSelect;
 export type Transaction = typeof transactions.$inferSelect;
 export type TransactionSplit = typeof transactionSplits.$inferSelect;
+export type Tag = typeof tags.$inferSelect;
+export type TransactionTag = typeof transactionTags.$inferSelect;

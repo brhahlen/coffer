@@ -40,7 +40,7 @@ export function WorkspacesManager({
 
   const [newName, setNewName] = useState('');
   const [newType, setNewType] = useState<WorkspaceType>('shared');
-  const [starterCategories, setStarterCategories] = useState<'none' | 'nl' | 'en'>('none');
+  const [starterCategories, setStarterCategories] = useState<'none' | 'starter'>('none');
   const [renameValue, setRenameValue] = useState(activeWorkspace.name);
   const [memberEmail, setMemberEmail] = useState('');
   const [memberRole, setMemberRole] = useState<WorkspaceRole>('editor');
@@ -161,35 +161,37 @@ export function WorkspacesManager({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
           {t('workspaces.title')}
         </h1>
-        <p className="mt-1 text-sm text-slate-600">{t('workspaces.subtitle')}</p>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t('workspaces.subtitle')}</p>
       </div>
 
       {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200">
           {error}
         </div>
       )}
 
       {/* Workspace list */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-        <ul className="divide-y divide-slate-100">
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
           {workspaces.map((ws) => {
             const isActive = ws.id === activeWorkspace.id;
             return (
               <li key={ws.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-slate-900">{ws.name}</span>
+                    <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {ws.name}
+                    </span>
                     {isActive && (
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                         {t('workspaces.activeBadge')}
                       </span>
                     )}
                   </div>
-                  <div className="text-xs text-slate-500">
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
                     {t(`overview.workspaceType.${ws.type}`)} · {ws.currency} ·{' '}
                     {t(`overview.workspaceRole.${ws.role}`)}
                   </div>
@@ -211,15 +213,15 @@ export function WorkspacesManager({
       </section>
 
       {/* Active workspace settings & members */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-5">
-        <h2 className="text-sm font-semibold text-slate-900">
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-5 dark:border-slate-800 dark:bg-slate-900">
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
           {t('workspaces.membersTitle', { workspace: activeWorkspace.name })}
         </h2>
 
         {isOwner && (
           <form onSubmit={handleRename} className="flex flex-wrap items-end gap-2">
             <label className="flex-1 min-w-[200px]">
-              <span className="block text-xs font-medium text-slate-700">
+              <span className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                 {t('workspaces.renameTitle')}
               </span>
               <input
@@ -236,19 +238,19 @@ export function WorkspacesManager({
           </form>
         )}
 
-        <ul className="divide-y divide-slate-100" data-testid="workspace-members-list">
+        <ul className="divide-y divide-slate-100 dark:divide-slate-800" data-testid="workspace-members-list">
           {members.map((m) => (
             <li key={m.userId} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
               <div>
-                <div className="text-sm font-medium text-slate-900">
+                <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
                   {m.name}
                   {m.userId === currentUserId && (
-                    <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">
+                    <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                       {t('workspaces.youBadge')}
                     </span>
                   )}
                 </div>
-                <div className="text-xs text-slate-500">{m.email}</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">{m.email}</div>
               </div>
 
               <div className="flex items-center gap-2">
@@ -275,7 +277,7 @@ export function WorkspacesManager({
                     </Button>
                   </>
                 ) : (
-                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                     {t(`overview.workspaceRole.${m.role}`)}
                   </span>
                 )}
@@ -287,12 +289,12 @@ export function WorkspacesManager({
         {isOwner && (
           <form
             onSubmit={handleAddMember}
-            className="border-t border-slate-100 pt-4 space-y-2"
+            className="border-t border-slate-100 pt-4 space-y-2 dark:border-slate-800"
           >
-            <div className="text-xs font-medium text-slate-700">
+            <div className="text-xs font-medium text-slate-700 dark:text-slate-300">
               {t('workspaces.addMemberTitle')}
             </div>
-            <p className="text-xs text-slate-500">{t('workspaces.addMemberHint')}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{t('workspaces.addMemberHint')}</p>
             <div className="flex flex-wrap gap-2">
               <input
                 type="email"
@@ -320,13 +322,15 @@ export function WorkspacesManager({
       </section>
 
       {/* Create new workspace */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-        <h2 className="mb-3 text-sm font-semibold text-slate-900">
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <h2 className="mb-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
           {t('workspaces.createTitle')}
         </h2>
         <form onSubmit={handleCreate} className="grid gap-3 sm:grid-cols-2">
           <label className="block">
-            <span className="text-xs font-medium text-slate-700">{t('workspaces.nameLabel')}</span>
+            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+              {t('workspaces.nameLabel')}
+            </span>
             <input
               type="text"
               required
@@ -338,7 +342,9 @@ export function WorkspacesManager({
             />
           </label>
           <label className="block">
-            <span className="text-xs font-medium text-slate-700">{t('workspaces.typeLabel')}</span>
+            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+              {t('workspaces.typeLabel')}
+            </span>
             <select
               value={newType}
               onChange={(e) => setNewType(e.target.value as WorkspaceType)}
@@ -350,17 +356,16 @@ export function WorkspacesManager({
             </select>
           </label>
           <label className="block sm:col-span-2">
-            <span className="text-xs font-medium text-slate-700">
+            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
               {t('workspaces.starterLabel')}
             </span>
             <select
               value={starterCategories}
-              onChange={(e) => setStarterCategories(e.target.value as 'none' | 'nl' | 'en')}
+              onChange={(e) => setStarterCategories(e.target.value as 'none' | 'starter')}
               className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
             >
               <option value="none">{t('workspaces.starterNone')}</option>
-              <option value="nl">{t('workspaces.starterNl')}</option>
-              <option value="en">{t('workspaces.starterEn')}</option>
+              <option value="starter">{t('workspaces.starterDefault')}</option>
             </select>
           </label>
           <div className="sm:col-span-2">

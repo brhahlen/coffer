@@ -10,11 +10,9 @@ export async function POST(request: NextRequest) {
   const auth = await requireWorkspaceContext({ minRole: 'editor' });
   if (!auth.ok) return auth.response;
 
-  const body = (await request.json().catch(() => null)) as { locale?: unknown } | null;
-  if (!body || !isSupportedLocale(body.locale)) {
-    return NextResponse.json({ error: 'Expected locale "nl" or "en"' }, { status: 400 });
-  }
-  const locale = body.locale;
+  const body = (await request.json().catch(() => ({}))) as { locale?: unknown } | null;
+  const locale =
+    body && isSupportedLocale(body.locale) ? body.locale : auth.ctx.user.locale;
 
   const inserted = await getDb().transaction((tx) =>
     seedStarterCategories(tx, auth.workspace.id, locale),

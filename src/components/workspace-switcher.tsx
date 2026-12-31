@@ -43,14 +43,14 @@ export function WorkspaceSwitcher({
   return (
     <select
       aria-label={t('switcherLabel')}
-      data-testid={compact ? 'mobile-workspace-switcher' : 'workspace-switcher'}
+      data-testid="workspace-switcher"
       value={activeWorkspaceId}
       disabled={isPending || workspaces.length === 0}
       onChange={(e) => handleChange(e.target.value)}
       className={
         compact
-          ? 'max-w-[140px] truncate rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-800 focus:border-emerald-600 focus:outline-none'
-          : 'w-full truncate rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-emerald-600 focus:outline-none'
+          ? 'w-full truncate rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
+          : 'w-full truncate rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
       }
     >
       {workspaces.map((ws) => (

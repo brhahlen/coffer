@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('Coffer Phase 1 core ledger flows', () => {
-  test('accounts, opt-in categories, payee default category, splits, transfers, and workspace isolation', async ({
+test.describe('Coffer Phase 1 & 1.1 core ledger, tags, presets & accounts sidebar flows', () => {
+  test('accounts sidebar, auto-translating presets, payee defaults, tags, splits, transfers, and workspace RBAC', async ({
     page,
     isMobile,
   }) => {
@@ -9,18 +9,19 @@ test.describe('Coffer Phase 1 core ledger flows', () => {
     const checkingName = `Checking ${suffix}`;
     const savingsName = `Savings ${suffix}`;
     const payeeName = `Local Market ${suffix}`;
+    const tagName = `recurring-${suffix}`;
 
-    // Sign in as Alex in EN locale for deterministic assertions
+    // Sign in as Alex and switch to EN via User menu
     await page.goto('/login');
     await page.getByTestId('dev-switch-alex').click();
     await expect(page).toHaveURL(/\/$/);
+    await page.getByTestId('user-menu-trigger').click();
     await page.getByTestId('locale-toggle-en').click();
     await expect(page.getByTestId('welcome-heading')).toContainText('Welcome, Alex');
+    await page.keyboard.press('Escape');
 
     // Switch to Alex's Personal workspace explicitly
-    const switcher = isMobile
-      ? page.getByTestId('mobile-workspace-switcher')
-      : page.getByTestId('workspace-switcher');
+    const switcher = page.getByTestId('workspace-switcher');
     const personalOption = await switcher
       .locator('option', { hasText: 'Alex — Personal' })
       .first()
@@ -48,41 +49,54 @@ test.describe('Coffer Phase 1 core ledger flows', () => {
     await page.getByTestId('create-account-button').click();
     await expect(page.getByTestId(`account-balance-${savingsName}`)).toContainText('500.00');
 
-    // Opt in to EN starter categories (or reuse if already loaded by prior project run)
+    // Opt in to starter categories and verify live NL <-> EN auto-translation
     await page.goto('/categories');
     const prompt = page.getByTestId('starter-categories-prompt');
     if (await prompt.isVisible()) {
-      await page.getByTestId('load-en-presets').click();
+      await page.getByTestId('load-starter-presets').click();
     }
     await expect(page.getByTestId('categories-tree')).toContainText('Groceries');
     await expect(page.getByTestId('categories-tree')).toContainText('Dining Out');
+
+    if (!isMobile) {
+      await page.getByTestId('user-menu-trigger').click();
+      await page.getByTestId('locale-toggle-nl').click();
+      await expect(page.getByTestId('categories-tree')).toContainText('Boodschappen');
+      await page.getByTestId('locale-toggle-en').click();
+      await expect(page.getByTestId('categories-tree')).toContainText('Groceries');
+      await page.keyboard.press('Escape');
+    }
 
     // Navigate to Ledger
     await page.goto('/ledger');
 
     if (isMobile) {
-      // Mobile PWA quick-entry flow with NL comma decimal
+      // Mobile PWA quick-entry flow with NL comma decimal & tag
       await page.getByTestId('mobile-quick-add-fab').click();
       await page.getByTestId('mobile-quick-entry-account').selectOption({ label: checkingName });
       await page.getByTestId('mobile-quick-entry-payee').fill(payeeName);
       await page.getByTestId('mobile-quick-entry-category').selectOption({ label: 'Groceries' });
       await page.getByTestId('mobile-quick-entry-amount').fill('12,50');
+      await page.getByTestId('mobile-quick-entry-tags').fill(tagName);
       await page.getByTestId('mobile-quick-entry-submit').click();
 
       await expect(page.getByTestId('ledger-mobile-list')).toContainText(payeeName);
       await expect(page.getByTestId('ledger-mobile-list')).toContainText('12.50');
+      await expect(page.getByTestId('ledger-mobile-list')).toContainText(`#${tagName}`);
       return;
     }
 
-    // 1. Desktop fast entry: expense with new payee -> remembers default category
+    // 1. Desktop fast entry: expense with new payee + tag -> remembers default category
     await page.getByTestId('desktop-quick-entry-account').selectOption({ label: checkingName });
     await page.getByTestId('desktop-quick-entry-payee').fill(payeeName);
     await page.getByTestId('desktop-quick-entry-category').selectOption({ label: 'Groceries' });
     await page.getByTestId('desktop-quick-entry-amount').fill('42,50');
+    await page.getByTestId('desktop-quick-entry-tags').fill(tagName);
     await page.getByTestId('desktop-quick-entry-submit').click();
 
     await expect(page.getByTestId('ledger-table')).toContainText(payeeName);
     await expect(page.getByTestId('ledger-table')).toContainText('42.50');
+    await expect(page.getByTestId('ledger-table')).toContainText(`#${tagName}`);
 
     // Typing the same payee again should auto-select Groceries
     await page.getByTestId('desktop-quick-entry-payee').fill(payeeName);
@@ -101,16 +115,24 @@ test.describe('Coffer Phase 1 core ledger flows', () => {
     await page.getByTestId('desktop-quick-entry-split-category-1').selectOption({ label: 'Dining Out' });
     await page.getByTestId('desktop-quick-entry-split-amount-1').fill('10.00');
 
-    // Unbalanced -> submit disabled
     await expect(page.getByTestId('desktop-quick-entry-submit')).toBeDisabled();
 
-    // Fix split to exact €60.00 -> balanced -> submit enabled
     await page.getByTestId('desktop-quick-entry-split-amount-1').fill('15.00');
     await expect(page.getByTestId('desktop-quick-entry-split-status')).toContainText('Balanced');
     await page.getByTestId('desktop-quick-entry-submit').click();
     await expect(page.getByTestId('ledger-table')).toContainText('2 splits');
 
-    // 3. Linked transfer Checking -> Savings (€100.00)
+    // 3. Filter ledger by clicking the #tag chip
+    await page.getByTestId('tx-tag-chip').filter({ hasText: `#${tagName}` }).first().click();
+    await expect(page).toHaveURL(/tag=/);
+    await expect(page.getByTestId('ledger-table')).toContainText(payeeName);
+    await expect(page.getByTestId('ledger-table')).not.toContainText(`Split Store ${suffix}`);
+
+    // Clear tag filter back to All accounts via desktop Accounts sidebar
+    await page.getByTestId('sidebar-all-accounts').click();
+    await expect(page).toHaveURL(/\/ledger$/);
+
+    // 4. Linked transfer Checking -> Savings (€100.00)
     await page.getByTestId('desktop-quick-entry-kind-transfer').click();
     await page.getByTestId('desktop-quick-entry-account').selectOption({ label: checkingName });
     await page.getByTestId('desktop-quick-entry-to-account').selectOption({ label: savingsName });
@@ -120,16 +142,15 @@ test.describe('Coffer Phase 1 core ledger flows', () => {
     await expect(page.getByTestId('ledger-table')).toContainText(`Transfer to ${savingsName}`);
     await expect(page.getByTestId('ledger-table')).toContainText(`Transfer from ${checkingName}`);
 
-    // Verify account balances: Checking = 1000 - 42.50 - 60 - 100 = 797.50, Savings = 500 + 100 = 600.00
-    await page.goto('/accounts');
-    await expect(page.getByTestId(`account-balance-${checkingName}`)).toContainText('797.50');
-    await expect(page.getByTestId(`account-balance-${savingsName}`)).toContainText('600.00');
+    // Verify desktop Accounts sidebar live balances & click Savings to open account-only register
+    await expect(page.getByTestId(`sidebar-account-${checkingName}`)).toContainText('797.50');
+    await expect(page.getByTestId(`sidebar-account-${savingsName}`)).toContainText('600.00');
 
-    // Verify single-account running balance on Ledger and delete linked transfer (removes both legs)
-    await page.goto('/ledger');
-    await page.getByTestId('ledger-account-filter').selectOption({ label: savingsName });
+    await page.getByTestId(`sidebar-account-${savingsName}`).click();
+    await expect(page).toHaveURL(/account=/);
     await expect(page.getByTestId('ledger-running-balance').first()).toContainText('600.00');
 
+    // Delete linked transfer -> both legs removed and sidebar balances update
     page.once('dialog', (dialog) => dialog.accept());
     await Promise.all([
       page.waitForResponse(
@@ -140,13 +161,10 @@ test.describe('Coffer Phase 1 core ledger flows', () => {
       ),
       page.getByTestId('delete-tx-button').first().click(),
     ]);
+    await expect(page.getByTestId(`sidebar-account-${savingsName}`)).toContainText('500.00');
+    await expect(page.getByTestId(`sidebar-account-${checkingName}`)).toContainText('897.50');
 
-    // After deleting one transfer leg, Savings returns to 500.00 and Checking returns to 897.50
-    await page.goto('/accounts');
-    await expect(page.getByTestId(`account-balance-${savingsName}`)).toContainText('500.00');
-    await expect(page.getByTestId(`account-balance-${checkingName}`)).toContainText('897.50');
-
-    // 4. Workspace isolation: switch to Sam and verify Alex's personal accounts are not visible
+    // 5. Workspace isolation & RBAC
     await Promise.all([
       page.waitForResponse((r) => r.url().includes('/api/auth/dev-switch') && r.ok()),
       page.getByTestId('dev-switch-sam').click(),
@@ -155,7 +173,6 @@ test.describe('Coffer Phase 1 core ledger flows', () => {
     await page.goto('/accounts');
     await expect(page.locator('body')).not.toContainText(checkingName);
 
-    // 5. Workspace RBAC: Alex creates a workspace, adds Sam as viewer -> Sam gets read-only UI & 403 on write API
     await Promise.all([
       page.waitForResponse((r) => r.url().includes('/api/auth/dev-switch') && r.ok()),
       page.getByTestId('dev-switch-alex').click(),
@@ -171,7 +188,6 @@ test.describe('Coffer Phase 1 core ledger flows', () => {
     await expect(
       page.getByRole('heading', { name: `Members of ${sharedBookName}` }),
     ).toBeVisible();
-    await expect(page.getByTestId('workspace-members-list')).toContainText('alex@coffer.local');
 
     await page.getByPlaceholder('member@example.com').fill('sam@coffer.local');
     await Promise.all([

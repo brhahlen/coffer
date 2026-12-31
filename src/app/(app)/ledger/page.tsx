@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { getLocale } from 'next-intl/server';
 import { RegisterView } from '@/components/ledger/register-view';
 import { getDb } from '@/db';
-import { categories, payees } from '@/db/schema';
+import { categories, payees, tags } from '@/db/schema';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { hasWorkspaceRole } from '@/lib/auth/workspace';
 import { listAccountsWithBalances, listTransactions } from '@/lib/ledger/transactions';
@@ -15,6 +15,7 @@ export const dynamic = 'force-dynamic';
 interface LedgerPageProps {
   searchParams: Promise<{
     account?: string;
+    tag?: string;
     q?: string;
     from?: string;
     to?: string;
@@ -29,6 +30,7 @@ export default async function LedgerPage({ searchParams }: LedgerPageProps) {
 
   const sp = await searchParams;
   const accountId = sp.account && isUuid(sp.account) ? sp.account : null;
+  const tagId = sp.tag && isUuid(sp.tag) ? sp.tag : null;
   const from = sp.from && isIsoDate(sp.from) ? sp.from : null;
   const to = sp.to && isIsoDate(sp.to) ? sp.to : null;
   const q = sp.q?.trim() || null;
@@ -37,7 +39,7 @@ export default async function LedgerPage({ searchParams }: LedgerPageProps) {
   const db = getDb();
   const wsId = ctx.activeWorkspace.id;
 
-  const [accounts, catRows, payeeRows, transactions] = await Promise.all([
+  const [accounts, catRows, payeeRows, tagRows, transactions] = await Promise.all([
     listAccountsWithBalances(wsId, false),
     db
       .select()
@@ -45,9 +47,11 @@ export default async function LedgerPage({ searchParams }: LedgerPageProps) {
       .where(and(eq(categories.workspaceId, wsId), eq(categories.isArchived, false)))
       .orderBy(asc(categories.kind), asc(categories.sortOrder), asc(categories.name)),
     db.select().from(payees).where(eq(payees.workspaceId, wsId)).orderBy(asc(payees.name)),
+    db.select().from(tags).where(eq(tags.workspaceId, wsId)).orderBy(asc(tags.name)),
     listTransactions({
       workspaceId: wsId,
       accountId,
+      tagId,
       q,
       from,
       to,
@@ -57,7 +61,7 @@ export default async function LedgerPage({ searchParams }: LedgerPageProps) {
 
   return (
     <RegisterView
-      key={wsId}
+      key={`${wsId}:${accountId ?? ''}:${tagId ?? ''}`}
       accounts={accounts.map((a) => ({
         id: a.id,
         name: a.name,
@@ -68,6 +72,7 @@ export default async function LedgerPage({ searchParams }: LedgerPageProps) {
         id: c.id,
         parentId: c.parentId,
         name: c.name,
+        presetKey: c.presetKey,
         kind: c.kind,
       }))}
       payees={payeeRows.map((p) => ({
@@ -75,9 +80,14 @@ export default async function LedgerPage({ searchParams }: LedgerPageProps) {
         name: p.name,
         defaultCategoryId: p.defaultCategoryId,
       }))}
+      tags={tagRows.map((tg) => ({
+        id: tg.id,
+        name: tg.name,
+      }))}
       transactions={transactions}
       filters={{
         accountId: accountId ?? '',
+        tagId: tagId ?? '',
         q: q ?? '',
         from: from ?? '',
         to: to ?? '',

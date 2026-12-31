@@ -41,6 +41,7 @@ export async function PATCH(
     const name = parseRequiredName(body.name, 80);
     if (!name) return NextResponse.json({ error: 'Invalid category name' }, { status: 400 });
     updates.name = name;
+    updates.presetKey = null;
   }
 
   if (body.parentId !== undefined) {
