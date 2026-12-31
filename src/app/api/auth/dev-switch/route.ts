@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
 
   const body = (await request.json().catch(() => null)) as { userKey?: unknown } | null;
   if (!body || !isDevUserKey(body.userKey)) {
-    return NextResponse.json({ error: 'Invalid userKey. Expected "ben" or "partner".' }, { status: 400 });
+    return NextResponse.json({ error: 'Invalid userKey. Expected "alex" or "sam".' }, { status: 400 });
   }
 
   const user = await provisionDevUser(body.userKey);

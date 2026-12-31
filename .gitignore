@@ -7,9 +7,16 @@ node_modules
 out/
 
 # Environment
-.env
-.env.local
-.env.*.local
+.env*
+!.env.example
+
+# Financial exports (prevent accidental commits of real statements)
+*.qif
+*.ofx
+*.mt940
+*.sta
+*.csv
+!tests/fixtures/**/*.csv
 
 # Testing
 coverage/
