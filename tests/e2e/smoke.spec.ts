@@ -94,10 +94,13 @@ test.describe('Coffer shell, user menu, theme & locale smoke tests', () => {
     expect(inputBg).not.toBe('rgb(255, 255, 255)');
     expect(selectBg).not.toBe('rgb(255, 255, 255)');
 
-    // On mobile, verify top-left drawer toggle opens the Accounts sidebar drawer
+    // On mobile, verify top-left drawer toggle opens the Accounts sidebar drawer across full viewport
     if (isMobile) {
       await page.getByTestId('mobile-accounts-drawer-trigger').click();
-      await expect(page.getByTestId('mobile-accounts-drawer')).toBeVisible();
+      const drawer = page.getByTestId('mobile-accounts-drawer');
+      await expect(drawer).toBeVisible();
+      const box = await drawer.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThan(400);
       await page.keyboard.press('Escape');
     }
 
