@@ -1,12 +1,23 @@
 import { eq } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { getDb } from '@/db';
-import { users, workspaceMembers, workspaces, type User, type Workspace } from '@/db/schema';
+import {
+  users,
+  workspaceMembers,
+  workspaces,
+  type User,
+  type Workspace,
+  type WorkspaceRole,
+} from '@/db/schema';
 import { SESSION_COOKIE_NAME, verifySessionToken } from './session';
+import { sortWorkspaces, WORKSPACE_COOKIE_NAME } from './workspace';
+
+export type WorkspaceWithRole = Workspace & { role: WorkspaceRole };
 
 export interface AuthenticatedContext {
   user: User;
-  workspaces: Array<Workspace & { role: 'owner' | 'editor' | 'viewer' }>;
+  workspaces: WorkspaceWithRole[];
+  activeWorkspace: WorkspaceWithRole | null;
 }
 
 export async function getCurrentUser(): Promise<AuthenticatedContext | null> {
@@ -36,8 +47,19 @@ export async function getCurrentUser(): Promise<AuthenticatedContext | null> {
     .innerJoin(workspaces, eq(workspaceMembers.workspaceId, workspaces.id))
     .where(eq(workspaceMembers.userId, user.id));
 
+  const userWorkspaces = sortWorkspaces(
+    rows.map((row) => ({ ...row.workspace, role: row.role })),
+  );
+
+  const selectedId = cookieStore.get(WORKSPACE_COOKIE_NAME)?.value;
+  const activeWorkspace =
+    (selectedId ? userWorkspaces.find((ws) => ws.id === selectedId) : undefined) ??
+    userWorkspaces[0] ??
+    null;
+
   return {
     user,
-    workspaces: rows.map((row) => ({ ...row.workspace, role: row.role })),
+    workspaces: userWorkspaces,
+    activeWorkspace,
   };
 }

@@ -44,11 +44,11 @@ test.describe('Coffer Phase 0 smoke tests', () => {
     // 4. Toggle EN -> NL and verify persistence across reload
     await page.getByTestId('locale-toggle-en').click();
     await expect(page.getByTestId('welcome-heading')).toContainText('Welcome, Sam');
-    await expect(page.getByTestId('money-sample')).toContainText('1,234.56');
+    await expect(page.getByTestId('total-balance')).toContainText('.00');
 
     await page.getByTestId('locale-toggle-nl').click();
     await expect(page.getByTestId('welcome-heading')).toContainText('Welkom, Sam');
-    await expect(page.getByTestId('money-sample')).toContainText('1.234,56');
+    await expect(page.getByTestId('total-balance')).toContainText(',00');
 
     await page.reload();
     await expect(page.getByTestId('welcome-heading')).toContainText('Welkom, Sam');

@@ -15,13 +15,19 @@ export default async function AuthenticatedLayout({
     redirect('/login');
   }
 
-  const primaryWorkspace = ctx.workspaces[0]?.name ?? 'Personal';
+  const activeWorkspaceId = ctx.activeWorkspace?.id ?? '';
 
   return (
     <AppShell
       userName={ctx.user.name}
       userEmail={ctx.user.email}
-      activeWorkspaceName={primaryWorkspace}
+      workspaces={ctx.workspaces.map((ws) => ({
+        id: ws.id,
+        name: ws.name,
+        type: ws.type,
+        role: ws.role,
+      }))}
+      activeWorkspaceId={activeWorkspaceId}
       authMode={getAuthMode()}
     >
       {children}
