@@ -1,0 +1,56 @@
+{
+  "app": {
+    "name": "Coffer",
+    "tagline": "Persoonlijke & gezamenlijke financiën"
+  },
+  "nav": {
+    "overview": "Overzicht",
+    "ledger": "Kasboek",
+    "calendar": "Kalender",
+    "subscriptions": "Abonnementen",
+    "budgets": "Budgetten",
+    "soon": "Binnenkort"
+  },
+  "auth": {
+    "signInTitle": "Inloggen bij Coffer",
+    "signInSubtitle": "Gebruik je Authentik-account om je persoonlijke en gezamenlijke boeken te openen.",
+    "signInAuthentik": "Inloggen met Authentik",
+    "signOut": "Uitloggen",
+    "devModeBadge": "Ontwikkelmodus",
+    "devModeHint": "AUTH_MODE=dev is actief. Kies een testgebruiker om direct in te loggen.",
+    "switchUser": "Wissel gebruiker",
+    "signedInAs": "Ingelogd als {name}",
+    "errorOidcInit": "Kon Authentik-inlogflow niet starten. Controleer OIDC-instellingen.",
+    "errorInvalidState": "Ongeldige of verlopen inlogsessie. Probeer opnieuw.",
+    "errorOidcCallback": "Inloggen via Authentik is mislukt. Probeer opnieuw."
+  },
+  "overview": {
+    "welcome": "Welkom, {name}",
+    "subtitle": "Fase 0-fundament is actief en verbonden met PostgreSQL.",
+    "workspacesTitle": "Jouw boeken (workspaces)",
+    "workspacesEmpty": "Geen boeken gevonden.",
+    "workspaceRole": {
+      "owner": "Eigenaar",
+      "editor": "Bewerker",
+      "viewer": "Kijker"
+    },
+    "workspaceType": {
+      "personal": "Persoonlijk",
+      "shared": "Gezamenlijk",
+      "kids": "Kinderen"
+    },
+    "statusTitle": "Systeemstatus",
+    "authModeLabel": "Authenticatie",
+    "authModeOidc": "Authentik OIDC",
+    "authModeDev": "Lokale Dev-switcher",
+    "precisionLabel": "Geldnotatie (centen)",
+    "precisionHint": "Opgeslagen als gehele centen in PostgreSQL BIGINT",
+    "nextPhaseLabel": "Volgende stap",
+    "nextPhaseValue": "Fase 1 — Kasboek, rekeningen & snelle invoer"
+  },
+  "locale": {
+    "label": "Taal",
+    "nl": "NL",
+    "en": "EN"
+  }
+}

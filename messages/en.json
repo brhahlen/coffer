@@ -1,0 +1,56 @@
+{
+  "app": {
+    "name": "Coffer",
+    "tagline": "Personal & household finances"
+  },
+  "nav": {
+    "overview": "Overview",
+    "ledger": "Ledger",
+    "calendar": "Calendar",
+    "subscriptions": "Subscriptions",
+    "budgets": "Budgets",
+    "soon": "Soon"
+  },
+  "auth": {
+    "signInTitle": "Sign in to Coffer",
+    "signInSubtitle": "Use your Authentik account to access your personal and shared household books.",
+    "signInAuthentik": "Sign in with Authentik",
+    "signOut": "Sign out",
+    "devModeBadge": "Dev mode",
+    "devModeHint": "AUTH_MODE=dev is active. Pick a test user to sign in immediately.",
+    "switchUser": "Switch user",
+    "signedInAs": "Signed in as {name}",
+    "errorOidcInit": "Could not start Authentik login flow. Check OIDC configuration.",
+    "errorInvalidState": "Invalid or expired login state. Please try again.",
+    "errorOidcCallback": "Authentik sign-in failed. Please try again."
+  },
+  "overview": {
+    "welcome": "Welcome, {name}",
+    "subtitle": "Phase 0 foundation is live and connected to PostgreSQL.",
+    "workspacesTitle": "Your books (workspaces)",
+    "workspacesEmpty": "No workspaces found.",
+    "workspaceRole": {
+      "owner": "Owner",
+      "editor": "Editor",
+      "viewer": "Viewer"
+    },
+    "workspaceType": {
+      "personal": "Personal",
+      "shared": "Shared",
+      "kids": "Kids"
+    },
+    "statusTitle": "System status",
+    "authModeLabel": "Authentication",
+    "authModeOidc": "Authentik OIDC",
+    "authModeDev": "Local Dev Switcher",
+    "precisionLabel": "Money formatting (cents)",
+    "precisionHint": "Stored as integer minor units in PostgreSQL BIGINT",
+    "nextPhaseLabel": "Up next",
+    "nextPhaseValue": "Phase 1 — Ledger, accounts & fast entry"
+  },
+  "locale": {
+    "label": "Language",
+    "nl": "NL",
+    "en": "EN"
+  }
+}

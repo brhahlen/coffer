@@ -1,0 +1,35 @@
+# Homelab production Compose template for Coffer.
+# Copy into your homelab Docker stacks project alongside a populated .env file.
+services:
+  coffer:
+    image: ghcr.io/brhahlen/coffer:latest
+    container_name: coffer
+    restart: unless-stopped
+    environment:
+      APP_URL: ${APP_URL}
+      DATABASE_URL: ${DATABASE_URL}
+      SESSION_SECRET: ${SESSION_SECRET}
+      AUTH_MODE: ${AUTH_MODE:-oidc}
+      OIDC_ISSUER: ${OIDC_ISSUER}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
+      OIDC_SCOPES: ${OIDC_SCOPES:-openid profile email}
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
+    ports:
+      - "${COFFER_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    # Uncomment and adjust to attach Coffer to your existing PostgreSQL / reverse-proxy networks:
+    # networks:
+    #   - postgres_net
+    #   - proxy_net
+
+# networks:
+#   postgres_net:
+#     external: true
+#   proxy_net:
+#     external: true
