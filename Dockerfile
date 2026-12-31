@@ -1,9 +1,7 @@
 # syntax=docker/dockerfile:1.7
 
-FROM node:22-alpine AS base
-ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable
+FROM node:26-alpine AS base
+RUN npm install -g pnpm@10.33.0
 
 FROM base AS deps
 WORKDIR /app
@@ -20,11 +18,11 @@ RUN ./node_modules/.bin/esbuild src/db/migrate.ts \
   --bundle \
   --platform=node \
   --format=esm \
-  --target=node22 \
+  --target=node26 \
   --outfile=dist/migrate.mjs \
   --banner:js="import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);"
 
-FROM node:22-alpine AS runner
+FROM node:26-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
