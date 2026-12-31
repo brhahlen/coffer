@@ -195,10 +195,12 @@ test.describe('Coffer Phase 1 core ledger flows', () => {
       .first()
       .getAttribute('value');
     expect(viewerBookId).toBeTruthy();
-    await Promise.all([
-      page.waitForResponse((r) => r.url().includes('/api/workspaces/active') && r.ok()),
-      samSwitcher.selectOption(viewerBookId!),
-    ]);
+    if ((await samSwitcher.inputValue()) !== viewerBookId) {
+      await Promise.all([
+        page.waitForResponse((r) => r.url().includes('/api/workspaces/active') && r.ok()),
+        samSwitcher.selectOption(viewerBookId!),
+      ]);
+    }
     await page.goto('/ledger');
     await expect(page.getByTestId('viewer-readonly-banner')).toBeVisible();
 
