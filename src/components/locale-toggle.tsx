@@ -27,7 +27,7 @@ export function LocaleToggle() {
     <div
       role="group"
       aria-label={t('label')}
-      className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5 text-xs font-medium"
+      className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5 text-xs font-medium dark:border-slate-700 dark:bg-slate-800"
     >
       {(['nl', 'en'] as const).map((code) => {
         const active = locale === code;
@@ -42,8 +42,8 @@ export function LocaleToggle() {
             className={cn(
               'rounded px-2 py-1 transition-colors cursor-pointer',
               active
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900',
+                ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100',
             )}
           >
             {t(code)}

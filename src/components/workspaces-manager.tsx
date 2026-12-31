@@ -229,7 +229,7 @@ export function WorkspacesManager({
                 required
                 value={renameValue}
                 onChange={(e) => setRenameValue(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
             </label>
             <Button type="submit" size="sm" disabled={busy}>
@@ -261,7 +261,7 @@ export function WorkspacesManager({
                       data-testid={`member-role-${m.email}`}
                       value={m.role}
                       onChange={(e) => handleRoleChange(m.userId, e.target.value as WorkspaceRole)}
-                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                     >
                       <option value="owner">{t('overview.workspaceRole.owner')}</option>
                       <option value="editor">{t('overview.workspaceRole.editor')}</option>
@@ -302,12 +302,12 @@ export function WorkspacesManager({
                 placeholder={t('workspaces.emailPlaceholder')}
                 value={memberEmail}
                 onChange={(e) => setMemberEmail(e.target.value)}
-                className="flex-1 min-w-[200px] rounded-md border border-slate-300 px-3 py-2 text-sm"
+                className="flex-1 min-w-[200px] rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
               <select
                 value={memberRole}
                 onChange={(e) => setMemberRole(e.target.value as WorkspaceRole)}
-                className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               >
                 <option value="editor">{t('overview.workspaceRole.editor')}</option>
                 <option value="viewer">{t('overview.workspaceRole.viewer')}</option>
@@ -338,7 +338,7 @@ export function WorkspacesManager({
               placeholder={t('workspaces.namePlaceholder')}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             />
           </label>
           <label className="block">
@@ -348,7 +348,7 @@ export function WorkspacesManager({
             <select
               value={newType}
               onChange={(e) => setNewType(e.target.value as WorkspaceType)}
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             >
               <option value="personal">{t('overview.workspaceType.personal')}</option>
               <option value="shared">{t('overview.workspaceType.shared')}</option>
@@ -362,7 +362,7 @@ export function WorkspacesManager({
             <select
               value={starterCategories}
               onChange={(e) => setStarterCategories(e.target.value as 'none' | 'starter')}
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             >
               <option value="none">{t('workspaces.starterNone')}</option>
               <option value="starter">{t('workspaces.starterDefault')}</option>

@@ -31,7 +31,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://coffer:coffer@127.0.0.1:5432/coffer
       AUTH_MODE: dev
-      APP_URL: http://127.0.0.1:3000
+      APP_URL: http://localhost:3000
       SESSION_SECRET: ci-test-session-secret-not-used-in-production-32chars
     steps:
       - name: Checkout

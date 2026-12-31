@@ -250,7 +250,7 @@ export function RegisterView({
             setAccountFilter(e.target.value);
             applyFilters({ accountId: e.target.value });
           }}
-          className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm"
+          className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
         >
           <option value="">{t('ledger.allAccounts')}</option>
           {accounts.map((acc) => (
@@ -269,7 +269,7 @@ export function RegisterView({
               setTagFilter(e.target.value);
               applyFilters({ tagId: e.target.value });
             }}
-            className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm"
+            className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
           >
             <option value="">{t('tags.filterAll')}</option>
             {tags.map((tg) => (
@@ -291,7 +291,7 @@ export function RegisterView({
             placeholder={t('ledger.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-9 w-full rounded-md border border-slate-300 pl-8 pr-3 text-sm"
+            className="h-9 w-full rounded-md border border-slate-300 bg-white pl-8 pr-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
           />
         </div>
 
@@ -300,14 +300,14 @@ export function RegisterView({
           aria-label={t('ledger.fromDate')}
           value={fromDate}
           onChange={(e) => setFromDate(e.target.value)}
-          className="h-9 rounded-md border border-slate-300 px-2.5 text-sm"
+          className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
         />
         <input
           type="date"
           aria-label={t('ledger.toDate')}
           value={toDate}
           onChange={(e) => setToDate(e.target.value)}
-          className="h-9 rounded-md border border-slate-300 px-2.5 text-sm"
+          className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
         />
 
         <Button type="submit" size="sm" variant="secondary">

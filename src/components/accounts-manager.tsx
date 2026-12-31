@@ -184,7 +184,7 @@ export function AccountsManager({
                 placeholder={t('accounts.namePlaceholder')}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
             </label>
             <label className="block">
@@ -195,7 +195,7 @@ export function AccountsManager({
                 data-testid="account-type-select"
                 value={type}
                 onChange={(e) => setType(e.target.value as AccountType)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               >
                 {ACCOUNT_TYPES.map((accountType) => (
                   <option key={accountType} value={accountType}>
@@ -216,7 +216,7 @@ export function AccountsManager({
                 placeholder={t('accounts.openingBalancePlaceholder')}
                 value={openingBalance}
                 onChange={(e) => setOpeningBalance(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm tabular-nums"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
             </label>
             <label className="block">
@@ -228,7 +228,7 @@ export function AccountsManager({
                 required
                 value={openingDate}
                 onChange={(e) => setOpeningDate(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
             </label>
             <div className="sm:col-span-2 lg:col-span-5">
@@ -257,12 +257,12 @@ export function AccountsManager({
                       required
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
-                      className="min-w-[180px] flex-1 rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                      className="min-w-[180px] flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                     />
                     <select
                       value={editType}
                       onChange={(e) => setEditType(e.target.value as AccountType)}
-                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                     >
                       {ACCOUNT_TYPES.map((accountType) => (
                         <option key={accountType} value={accountType}>
@@ -276,7 +276,7 @@ export function AccountsManager({
                       required
                       value={editOpening}
                       onChange={(e) => setEditOpening(e.target.value)}
-                      className="w-32 rounded-md border border-slate-300 px-2.5 py-1.5 text-sm tabular-nums"
+                      className="w-32 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm tabular-nums text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                     />
                     <Button type="submit" size="sm" disabled={busy}>
                       {t('common.save')}

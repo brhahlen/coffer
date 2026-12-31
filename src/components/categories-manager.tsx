@@ -380,7 +380,7 @@ export function CategoriesManager({
                     placeholder={t('categories.namePlaceholder')}
                     value={catName}
                     onChange={(e) => setCatName(e.target.value)}
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   />
                 </label>
                 <label className="block">
@@ -393,7 +393,7 @@ export function CategoriesManager({
                       setCatKind(e.target.value as CategoryKind);
                       setCatParentId('');
                     }}
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   >
                     <option value="expense">{t('categories.kind.expense')}</option>
                     <option value="income">{t('categories.kind.income')}</option>
@@ -406,7 +406,7 @@ export function CategoriesManager({
                   <select
                     value={catParentId}
                     onChange={(e) => setCatParentId(e.target.value)}
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   >
                     <option value="">{t('categories.noParent')}</option>
                     {parentOptions.map((p) => (
@@ -461,7 +461,7 @@ export function CategoriesManager({
                     placeholder={t('payees.namePlaceholder')}
                     value={payeeName}
                     onChange={(e) => setPayeeName(e.target.value)}
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   />
                 </label>
                 <label className="block">
@@ -471,7 +471,7 @@ export function CategoriesManager({
                   <select
                     value={payeeCatId}
                     onChange={(e) => setPayeeCatId(e.target.value)}
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   >
                     <option value="">{t('payees.noneCategory')}</option>
                     {activeCategories.map((c) => (
@@ -509,7 +509,7 @@ export function CategoriesManager({
                         disabled={!canEdit}
                         value={p.defaultCategoryId ?? ''}
                         onChange={(e) => handlePayeeCategoryChange(p.id, e.target.value)}
-                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs"
+                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                       >
                         <option value="">{t('payees.noneCategory')}</option>
                         {activeCategories.map((c) => (
@@ -556,7 +556,7 @@ export function CategoriesManager({
                     placeholder={t('tags.namePlaceholder')}
                     value={tagName}
                     onChange={(e) => setTagName(e.target.value)}
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   />
                 </label>
                 <Button type="submit" disabled={busy} data-testid="add-tag-button">

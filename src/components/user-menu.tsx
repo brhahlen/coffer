@@ -170,7 +170,7 @@ export function UserMenu({
                   setNameInput(e.target.value);
                   setSavedFlag(false);
                 }}
-                className="h-8 min-w-0 flex-1 rounded-md border border-slate-300 px-2 text-xs"
+                className="h-8 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
               <Button
                 type="submit"
