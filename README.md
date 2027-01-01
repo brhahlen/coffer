@@ -45,7 +45,7 @@ pnpm test:e2e
    * **Redirect URI:** `https://<your-coffer-host>/api/auth/callback`
    * **Post-logout Redirect URI:** `https://<your-coffer-host>/login`
 2. Copy [`deploy/compose.yml`](./deploy/compose.yml) and [`.env.example`](./.env.example) into your homelab Docker stacks project, set `AUTH_MODE=oidc`, `APP_URL`, `DATABASE_URL`, `SESSION_SECRET`, and `OIDC_*`.
-3. Pull and start `ghcr.io/brhahlen/coffer:latest`. Pending Drizzle migrations run automatically at container startup (`RUN_MIGRATIONS=true`).
+3. Pull and start `ghcr.io/brhahlen/coffer:stable` for tagged releases (or `:latest` for bleeding-edge `main` builds). Pending Drizzle migrations run automatically at container startup (`RUN_MIGRATIONS=true`).
 
 ## Build Phases
 
