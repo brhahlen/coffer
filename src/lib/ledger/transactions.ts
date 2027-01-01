@@ -56,6 +56,7 @@ export interface TransactionListItem {
   transferGroupId: string | null;
   transferAccountId: string | null;
   transferAccountName: string | null;
+  recurringRuleId: string | null;
   createdAt: string;
   splits: TransactionSplitView[];
   tags: TransactionTagView[];
@@ -76,6 +77,7 @@ export interface CreateStandardTransactionInput {
     memo?: string | null;
   }>;
   tagNames?: string[];
+  recurringRuleId?: string | null;
 }
 
 export interface CreateTransferInput {
@@ -86,6 +88,7 @@ export interface CreateTransferInput {
   amountCents: number; // positive minor units
   memo?: string | null;
   tagNames?: string[];
+  recurringRuleId?: string | null;
 }
 
 export type CreateTransactionInput = CreateStandardTransactionInput | CreateTransferInput;
@@ -297,6 +300,7 @@ export async function listTransactions(
       transferGroupId: tx.transferGroupId,
       transferAccountId: tx.transferAccountId,
       transferAccountName: transferAcc?.name ?? null,
+      recurringRuleId: tx.recurringRuleId,
       createdAt: tx.createdAt.toISOString(),
       splits,
       tags: txTags,
@@ -313,8 +317,16 @@ export async function createTransaction(
   input: CreateTransactionInput,
 ): Promise<{ id: string; transferGroupId: string | null }> {
   const db = getDb();
+  return db.transaction((tx) => createTransactionInTx(tx, workspaceId, userId, input));
+}
 
-  return db.transaction(async (tx) => {
+export async function createTransactionInTx(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  tx: any,
+  workspaceId: string,
+  userId: string,
+  input: CreateTransactionInput,
+): Promise<{ id: string; transferGroupId: string | null }> {
     if (input.kind === 'transfer') {
       if (input.accountId === input.toAccountId) {
         throw new LedgerError('Transfer source and destination accounts must be different', 400);
@@ -324,7 +336,7 @@ export async function createTransaction(
         throw new LedgerError('Transfer amount must be positive', 400);
       }
 
-      const matchedAccounts = await tx
+      const matchedAccounts = (await tx
         .select()
         .from(accounts)
         .where(
@@ -332,7 +344,7 @@ export async function createTransaction(
             eq(accounts.workspaceId, workspaceId),
             inArray(accounts.id, [input.accountId, input.toAccountId]),
           ),
-        );
+        )) as Account[];
 
       const fromAcc = matchedAccounts.find((a) => a.id === input.accountId);
       const toAcc = matchedAccounts.find((a) => a.id === input.toAccountId);
@@ -346,7 +358,7 @@ export async function createTransaction(
       const transferGroupId = randomUUID();
       const memo = input.memo ?? null;
 
-      const [outLeg] = await tx
+      const [outLeg] = (await tx
         .insert(transactions)
         .values({
           workspaceId,
@@ -357,11 +369,12 @@ export async function createTransaction(
           memo,
           transferGroupId,
           transferAccountId: toAcc.id,
+          recurringRuleId: input.recurringRuleId ?? null,
           createdBy: userId,
         })
-        .returning({ id: transactions.id });
+        .returning({ id: transactions.id })) as Array<{ id: string }>;
 
-      const [inLeg] = await tx
+      const [inLeg] = (await tx
         .insert(transactions)
         .values({
           workspaceId,
@@ -372,9 +385,10 @@ export async function createTransaction(
           memo,
           transferGroupId,
           transferAccountId: fromAcc.id,
+          recurringRuleId: input.recurringRuleId ?? null,
           createdBy: userId,
         })
-        .returning({ id: transactions.id });
+        .returning({ id: transactions.id })) as Array<{ id: string }>;
 
       await tx.insert(transactionSplits).values([
         {
@@ -399,11 +413,11 @@ export async function createTransaction(
     }
 
     // Standard expense or income (single category or multi-split)
-    const [account] = await tx
+    const [account] = (await tx
       .select()
       .from(accounts)
       .where(and(eq(accounts.id, input.accountId), eq(accounts.workspaceId, workspaceId)))
-      .limit(1);
+      .limit(1)) as Account[];
     if (!account) {
       throw new LedgerError('Account not found in active workspace', 404);
     }
@@ -428,10 +442,12 @@ export async function createTransaction(
       new Set(normalizedSplits.map((s) => s.categoryId).filter((id): id is string => id !== null)),
     );
     if (categoryIds.length > 0) {
-      const foundCategories = await tx
+      const foundCategories = (await tx
         .select({ id: categories.id })
         .from(categories)
-        .where(and(eq(categories.workspaceId, workspaceId), inArray(categories.id, categoryIds)));
+        .where(and(eq(categories.workspaceId, workspaceId), inArray(categories.id, categoryIds)))) as Array<{
+        id: string;
+      }>;
       if (foundCategories.length !== categoryIds.length) {
         throw new LedgerError('Category not found in active workspace', 404);
       }
@@ -441,7 +457,7 @@ export async function createTransaction(
       normalizedSplits.length === 1 ? normalizedSplits[0].categoryId : null;
     const payeeId = await upsertPayee(tx, workspaceId, input.payeeName ?? null, rememberedCategoryId);
 
-    const [created] = await tx
+    const [created] = (await tx
       .insert(transactions)
       .values({
         workspaceId,
@@ -452,9 +468,10 @@ export async function createTransaction(
         memo: input.memo ?? null,
         transferGroupId: null,
         transferAccountId: null,
+        recurringRuleId: input.recurringRuleId ?? null,
         createdBy: userId,
       })
-      .returning({ id: transactions.id });
+      .returning({ id: transactions.id })) as Array<{ id: string }>;
 
     await tx.insert(transactionSplits).values(
       normalizedSplits.map((split, index) => ({
@@ -469,7 +486,6 @@ export async function createTransaction(
     await syncTransactionTags(tx, workspaceId, [created.id], input.tagNames ?? []);
 
     return { id: created.id, transferGroupId: null };
-  });
 }
 
 export async function updateTransaction(
@@ -700,7 +716,7 @@ export async function deleteTransaction(
   });
 }
 
-async function upsertPayee(
+export async function upsertPayee(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   tx: any,
   workspaceId: string,
