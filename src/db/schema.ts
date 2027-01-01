@@ -36,6 +36,21 @@ export type AccountType = (typeof ACCOUNT_TYPES)[number];
 export const CATEGORY_KINDS = ['income', 'expense'] as const;
 export type CategoryKind = (typeof CATEGORY_KINDS)[number];
 
+export const RECURRING_KINDS = ['expense', 'income', 'transfer'] as const;
+export type RecurringKind = (typeof RECURRING_KINDS)[number];
+
+export const RECURRENCE_FREQUENCIES = [
+  'weekly',
+  'biweekly',
+  'monthly',
+  'quarterly',
+  'yearly',
+] as const;
+export type RecurrenceFrequency = (typeof RECURRENCE_FREQUENCIES)[number];
+
+export const RECURRING_STATUSES = ['active', 'paused', 'cancelled'] as const;
+export type RecurringStatus = (typeof RECURRING_STATUSES)[number];
+
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
   oidcSubject: text('oidc_subject').notNull().unique(),
@@ -43,6 +58,7 @@ export const users = pgTable('users', {
   name: text('name').notNull(),
   preferredName: text('preferred_name'),
   locale: text('locale').$type<'nl' | 'en'>().notNull().default('nl'),
+  lowBalanceThresholdCents: minorUnits('low_balance_threshold_cents').notNull().default(20000),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
@@ -139,6 +155,75 @@ export const payees = pgTable(
   ],
 );
 
+export const recurringRules = pgTable(
+  'recurring_rules',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    kind: text('kind').$type<RecurringKind>().notNull().default('expense'),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'restrict' }),
+    transferAccountId: uuid('transfer_account_id').references(() => accounts.id, {
+      onDelete: 'restrict',
+    }),
+    amountCents: minorUnits('amount_cents').notNull(),
+    payeeId: uuid('payee_id').references(() => payees.id, { onDelete: 'set null' }),
+    memo: text('memo'),
+    frequency: text('frequency').$type<RecurrenceFrequency>().notNull().default('monthly'),
+    interval: integer('interval').notNull().default(1),
+    startDate: date('start_date', { mode: 'string' }).notNull(),
+    nextDueDate: date('next_due_date', { mode: 'string' }).notNull(),
+    endDate: date('end_date', { mode: 'string' }),
+    status: text('status').$type<RecurringStatus>().notNull().default('active'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('recurring_rules_workspace_status_due_idx').on(
+      table.workspaceId,
+      table.status,
+      table.nextDueDate,
+    ),
+    index('recurring_rules_account_idx').on(table.accountId),
+  ],
+);
+
+export const recurringRuleSplits = pgTable(
+  'recurring_rule_splits',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    recurringRuleId: uuid('recurring_rule_id')
+      .notNull()
+      .references(() => recurringRules.id, { onDelete: 'cascade' }),
+    categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'set null' }),
+    amountCents: minorUnits('amount_cents').notNull(),
+    memo: text('memo'),
+    sortOrder: integer('sort_order').notNull().default(0),
+  },
+  (table) => [
+    index('recurring_rule_splits_rule_idx').on(table.recurringRuleId),
+    index('recurring_rule_splits_category_idx').on(table.categoryId),
+  ],
+);
+
+export const subscriptionMetadata = pgTable('subscription_metadata', {
+  recurringRuleId: uuid('recurring_rule_id')
+    .primaryKey()
+    .references(() => recurringRules.id, { onDelete: 'cascade' }),
+  providerUrl: text('provider_url'),
+  reminderDaysBefore: integer('reminder_days_before').notNull().default(7),
+  autoRenew: boolean('auto_renew').notNull().default(true),
+  cancelledAt: date('cancelled_at', { mode: 'string' }),
+  notes: text('notes'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
 export const transactions = pgTable(
   'transactions',
   {
@@ -157,6 +242,9 @@ export const transactions = pgTable(
     transferAccountId: uuid('transfer_account_id').references(() => accounts.id, {
       onDelete: 'restrict',
     }),
+    recurringRuleId: uuid('recurring_rule_id').references(() => recurringRules.id, {
+      onDelete: 'set null',
+    }),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -165,6 +253,7 @@ export const transactions = pgTable(
     index('transactions_workspace_date_idx').on(table.workspaceId, table.date, table.createdAt),
     index('transactions_account_date_idx').on(table.accountId, table.date, table.createdAt),
     index('transactions_transfer_group_idx').on(table.transferGroupId),
+    index('transactions_recurring_rule_idx').on(table.recurringRuleId),
   ],
 );
 
@@ -229,3 +318,6 @@ export type Transaction = typeof transactions.$inferSelect;
 export type TransactionSplit = typeof transactionSplits.$inferSelect;
 export type Tag = typeof tags.$inferSelect;
 export type TransactionTag = typeof transactionTags.$inferSelect;
+export type RecurringRule = typeof recurringRules.$inferSelect;
+export type RecurringRuleSplit = typeof recurringRuleSplits.$inferSelect;
+export type SubscriptionMetadata = typeof subscriptionMetadata.$inferSelect;
