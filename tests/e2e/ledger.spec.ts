@@ -55,7 +55,7 @@ test.describe('Coffer Phase 1 & 1.1 core ledger, tags, presets & accounts sideba
     await expect(page.getByTestId(`account-balance-${savingsName}`)).toContainText('500.00');
 
     // Opt in to starter categories and verify live NL <-> EN auto-translation
-    await page.goto('/categories');
+    await page.goto('/organize');
     const prompt = page.getByTestId('starter-categories-prompt');
     if (await prompt.isVisible()) {
       await page.getByTestId('load-starter-presets').click();
@@ -221,7 +221,7 @@ test.describe('Coffer Phase 1 & 1.1 core ledger, tags, presets & accounts sideba
       page.getByTestId('dev-switch-alex').click(),
     ]);
     await expect(page.getByTestId('active-user-banner')).toContainText('Alex');
-    await page.goto('/workspaces');
+    await page.goto('/books');
     const sharedBookName = `Viewer Test ${suffix}`;
     await page.getByTestId('new-workspace-name').fill(sharedBookName);
     await Promise.all([
