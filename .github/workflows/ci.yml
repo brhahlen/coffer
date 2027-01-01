@@ -140,6 +140,7 @@ jobs:
           images: ghcr.io/brhahlen/coffer
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=stable,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-') }}
             type=sha,prefix=sha-
             type=semver,pattern={{version}}
 

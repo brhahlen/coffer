@@ -2,7 +2,8 @@
 # Copy into your homelab Docker stacks project alongside a populated .env file.
 services:
   coffer:
-    image: ghcr.io/brhahlen/coffer:latest
+    # Use :stable for tagged releases, or :latest for bleeding-edge builds from main
+    image: ghcr.io/brhahlen/coffer:stable
     container_name: coffer
     restart: unless-stopped
     environment:
