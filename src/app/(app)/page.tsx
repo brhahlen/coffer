@@ -6,6 +6,7 @@ import { getCurrentUser } from '@/lib/auth/current-user';
 import { hasWorkspaceRole } from '@/lib/auth/workspace';
 import { listAccountsWithBalances, listTransactions } from '@/lib/ledger/transactions';
 import { formatCents, type SupportedLocale } from '@/lib/money';
+import { processDueAutoPostRules } from '@/lib/recurring/rules';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +20,8 @@ export default async function OverviewPage() {
   const locale = (await getLocale()) as SupportedLocale;
   const activeWs = ctx.activeWorkspace;
   const canEdit = hasWorkspaceRole(activeWs.role, 'editor');
+
+  await processDueAutoPostRules(activeWs.id, ctx.user.id);
 
   const [accounts, recentTx] = await Promise.all([
     listAccountsWithBalances(activeWs.id, false),

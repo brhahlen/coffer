@@ -9,6 +9,7 @@ import { hasWorkspaceRole } from '@/lib/auth/workspace';
 import { listAccountsWithBalances, listTransactions } from '@/lib/ledger/transactions';
 import { isIsoDate, isUuid, todayIsoDate } from '@/lib/ledger/validation';
 import type { SupportedLocale } from '@/lib/money';
+import { processDueAutoPostRules } from '@/lib/recurring/rules';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +39,8 @@ export default async function LedgerPage({ searchParams }: LedgerPageProps) {
   const locale = (await getLocale()) as SupportedLocale;
   const db = getDb();
   const wsId = ctx.activeWorkspace.id;
+
+  await processDueAutoPostRules(wsId, ctx.user.id);
 
   const [accounts, catRows, payeeRows, tagRows, transactions] = await Promise.all([
     listAccountsWithBalances(wsId, false),

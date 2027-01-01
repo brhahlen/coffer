@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, lt, lte, sql } from 'drizzle-orm';
 import { getDb } from '@/db';
 import {
   accounts,
@@ -7,6 +7,7 @@ import {
   recurringRuleSplits,
   recurringRules,
   subscriptionMetadata,
+  transactions,
   type RecurrenceFrequency,
   type RecurringKind,
   type RecurringStatus,
@@ -59,6 +60,7 @@ export interface RecurringRuleListItem {
   startDate: string;
   nextDueDate: string;
   endDate: string | null;
+  autoPost: boolean;
   status: RecurringStatus;
   splits: RecurringRuleSplitView[];
   subscription: SubscriptionMetadataView | null;
@@ -163,6 +165,7 @@ export async function listRecurringRules(
       startDate: rule.startDate,
       nextDueDate: rule.nextDueDate,
       endDate: rule.endDate,
+      autoPost: rule.autoPost,
       status: rule.status,
       splits: splitsByRule.get(rule.id) ?? [],
       subscription: sub
@@ -330,6 +333,7 @@ export async function createRecurringRule(
         startDate: input.startDate,
         nextDueDate: input.nextDueDate,
         endDate: input.endDate,
+        autoPost: input.autoPost,
         status: input.status,
         createdBy: userId,
       })
@@ -404,6 +408,7 @@ export async function updateRecurringRule(
         startDate: input.startDate,
         nextDueDate: input.nextDueDate,
         endDate: input.endDate,
+        autoPost: input.autoPost,
         status: input.status,
         updatedAt: now,
       })
@@ -701,4 +706,100 @@ export async function skipRecurringOccurrence(
 
     return { nextDueDate: advancedNextDueDate };
   });
+}
+
+const MAX_AUTO_POST_CATCHUP_PER_RULE = 24;
+
+/**
+ * Lazily posts any active recurring rules with `autoPost = true` whose `nextDueDate <= today`.
+ * Reuses `postRecurringOccurrence` with its optimistic `nextDueDate` lock so concurrent page
+ * loads can never double-post the same occurrence.
+ */
+export async function processDueAutoPostRules(
+  workspaceId: string,
+  fallbackUserId: string,
+  today = todayIsoDate(),
+): Promise<number> {
+  const db = getDb();
+  const dueRules = await db
+    .select({
+      id: recurringRules.id,
+      nextDueDate: recurringRules.nextDueDate,
+      endDate: recurringRules.endDate,
+      createdBy: recurringRules.createdBy,
+    })
+    .from(recurringRules)
+    .where(
+      and(
+        eq(recurringRules.workspaceId, workspaceId),
+        eq(recurringRules.status, 'active'),
+        eq(recurringRules.autoPost, true),
+        lte(recurringRules.nextDueDate, today),
+      ),
+    )
+    .orderBy(asc(recurringRules.nextDueDate));
+
+  let postedCount = 0;
+
+  for (const rule of dueRules) {
+    let cursor = rule.nextDueDate;
+    for (let i = 0; i < MAX_AUTO_POST_CATCHUP_PER_RULE; i++) {
+      if (cursor > today) break;
+      if (rule.endDate && cursor > rule.endDate) break;
+      try {
+        const res = await postRecurringOccurrence(
+          workspaceId,
+          rule.createdBy ?? fallbackUserId,
+          rule.id,
+          { expectedNextDueDate: cursor },
+        );
+        postedCount += 1;
+        if (res.nextDueDate <= cursor) break;
+        cursor = res.nextDueDate;
+      } catch (err) {
+        // Concurrent request already posted/skipped this occurrence, or rule became invalid
+        if (err instanceof LedgerError && (err.status === 409 || err.status === 400 || err.status === 404)) {
+          break;
+        }
+        throw err;
+      }
+    }
+  }
+
+  return postedCount;
+}
+
+/**
+ * Returns each active account's exact balance strictly before `gridStart`
+ * (`openingBalanceCents + SUM(transactions WHERE date < gridStart)`).
+ */
+export async function getBalanceBeforeDateByAccount(
+  workspaceId: string,
+  activeAccounts: ReadonlyArray<{ id: string; openingBalanceCents: number }>,
+  beforeDate: string,
+): Promise<Record<string, number>> {
+  const result: Record<string, number> = {};
+  if (activeAccounts.length === 0) return result;
+
+  const db = getDb();
+  const sums = await db
+    .select({
+      accountId: transactions.accountId,
+      txSum: sql<string>`COALESCE(SUM(${transactions.amountCents}), 0)::bigint`,
+    })
+    .from(transactions)
+    .where(and(eq(transactions.workspaceId, workspaceId), lt(transactions.date, beforeDate)))
+    .groupBy(transactions.accountId);
+
+  const sumByAccount = new Map<string, bigint>();
+  for (const row of sums) {
+    sumByAccount.set(row.accountId, BigInt(row.txSum));
+  }
+
+  for (const acc of activeAccounts) {
+    const total = BigInt(assertMinorUnits(acc.openingBalanceCents)) + (sumByAccount.get(acc.id) ?? 0n);
+    result[acc.id] = assertMinorUnits(Number(total));
+  }
+
+  return result;
 }

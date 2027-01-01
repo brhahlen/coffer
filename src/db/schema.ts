@@ -178,6 +178,7 @@ export const recurringRules = pgTable(
     startDate: date('start_date', { mode: 'string' }).notNull(),
     nextDueDate: date('next_due_date', { mode: 'string' }).notNull(),
     endDate: date('end_date', { mode: 'string' }),
+    autoPost: boolean('auto_post').notNull().default(false),
     status: text('status').$type<RecurringStatus>().notNull().default('active'),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   addMonthsClamped,
+  buildMonthGridDates,
+  computeCalendarDailyBalances,
   computeProjectedBalances,
   daysUntilIsoDate,
   expandRuleOccurrences,
@@ -175,5 +177,79 @@ describe('projected balances with transfer netting and warnings', () => {
     });
     expect(result.lowestBalanceCents).toBe(15000);
     expect(result.status).toBe('low');
+  });
+});
+
+describe('calendar day-cell running balances', () => {
+  const accounts = [
+    { id: 'checking', name: 'Checking', currency: 'EUR', currentBalanceCents: 100000 },
+  ];
+
+  it('tracks historical posted transactions and future scheduled bills across the month grid', () => {
+    const grid = buildMonthGridDates(2027, 1); // 2026-12-28 .. 2027-01-31
+    const map = computeCalendarDailyBalances({
+      gridDates: grid,
+      today: '2027-01-10',
+      accounts,
+      balanceBeforeGridByAccount: { checking: 100000 }, // €1,000 before Dec 28
+      transactions: [
+        { accountId: 'checking', date: '2027-01-05', amountCents: -25000 }, // -€250 posted
+      ],
+      rules: [
+        {
+          id: 'r-rent',
+          kind: 'expense',
+          accountId: 'checking',
+          transferAccountId: null,
+          amountCents: 50000, // -€500 scheduled on Jan 20
+          frequency: 'monthly',
+          interval: 1,
+          startDate: '2027-01-20',
+          nextDueDate: '2027-01-20',
+          endDate: null,
+          status: 'active',
+        },
+      ],
+      workspaceCurrency: 'EUR',
+      accountId: 'checking',
+    });
+
+    expect(map.get('2027-01-04')).toBe(100000); // before Jan 5 expense
+    expect(map.get('2027-01-05')).toBe(75000); // after Jan 5 posted expense
+    expect(map.get('2027-01-19')).toBe(75000); // day before Jan 20 scheduled bill
+    expect(map.get('2027-01-20')).toBe(25000); // after Jan 20 scheduled bill
+  });
+
+  it('carries intermediate scheduled occurrences forward when viewing a future month', () => {
+    const febGrid = buildMonthGridDates(2027, 2); // 2027-02-01 .. 2027-02-28
+    const map = computeCalendarDailyBalances({
+      gridDates: febGrid,
+      today: '2027-01-01',
+      accounts,
+      balanceBeforeGridByAccount: { checking: 100000 },
+      transactions: [],
+      rules: [
+        {
+          id: 'r-sub',
+          kind: 'expense',
+          accountId: 'checking',
+          transferAccountId: null,
+          amountCents: 10000, // €100 on Jan 15 and Feb 15
+          frequency: 'monthly',
+          interval: 1,
+          startDate: '2027-01-15',
+          nextDueDate: '2027-01-15',
+          endDate: null,
+          status: 'active',
+        },
+      ],
+      workspaceCurrency: 'EUR',
+      accountId: 'checking',
+    });
+
+    // Feb 1 already reflects Jan 15 scheduled -€100
+    expect(map.get('2027-02-01')).toBe(90000);
+    // Feb 15 deducts February's -€100
+    expect(map.get('2027-02-15')).toBe(80000);
   });
 });

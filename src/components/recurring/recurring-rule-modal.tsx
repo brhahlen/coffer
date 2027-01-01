@@ -135,6 +135,7 @@ export function RecurringRuleModal({
   const [nextDueDate, setNextDueDate] = useState(initialRule?.nextDueDate ?? defaultDate);
   const [nextDueTouched, setNextDueTouched] = useState(Boolean(initialRule));
   const [endDate, setEndDate] = useState(initialRule?.endDate ?? '');
+  const [autoPost, setAutoPost] = useState(initialRule?.autoPost ?? false);
   const [status, setStatus] = useState<RecurringStatus>(initialRule?.status ?? 'active');
   const [memo, setMemo] = useState(initialRule?.memo ?? '');
 
@@ -160,10 +161,66 @@ export function RecurringRuleModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
-  const filteredCategories = useMemo(() => {
-    if (kind === 'transfer') return [];
-    return categories.filter((c) => c.kind === kind);
+  const categoryOptions = useMemo(() => {
+    if (kind === 'transfer') {
+      return {
+        parents: [] as RecurringCategoryOption[],
+        childrenByParent: new Map<string, RecurringCategoryOption[]>(),
+        orphans: [] as RecurringCategoryOption[],
+      };
+    }
+    const matching = categories.filter((c) => c.kind === kind);
+    const parents = matching.filter((c) => c.parentId === null);
+    const parentIds = new Set(parents.map((p) => p.id));
+    const childrenByParent = new Map<string, RecurringCategoryOption[]>();
+    const orphans: RecurringCategoryOption[] = [];
+    for (const c of matching) {
+      if (c.parentId) {
+        if (parentIds.has(c.parentId)) {
+          const list = childrenByParent.get(c.parentId) ?? [];
+          list.push(c);
+          childrenByParent.set(c.parentId, list);
+        } else {
+          orphans.push(c);
+        }
+      }
+    }
+    return { parents, childrenByParent, orphans };
   }, [categories, kind]);
+
+  function renderCategorySelectOptions() {
+    return (
+      <>
+        <option value="">{t('ledger.uncategorized')}</option>
+        {categoryOptions.parents.map((parent) => {
+          const parentLabel = getCategoryDisplayName(parent, locale);
+          const kids = categoryOptions.childrenByParent.get(parent.id) ?? [];
+          if (kids.length === 0) {
+            return (
+              <option key={parent.id} value={parent.id}>
+                {parentLabel}
+              </option>
+            );
+          }
+          return (
+            <optgroup key={parent.id} label={parentLabel}>
+              <option value={parent.id}>{parentLabel}</option>
+              {kids.map((child) => (
+                <option key={child.id} value={child.id}>
+                  {getCategoryDisplayName(child, locale)}
+                </option>
+              ))}
+            </optgroup>
+          );
+        })}
+        {categoryOptions.orphans.map((cat) => (
+          <option key={cat.id} value={cat.id}>
+            {getCategoryDisplayName(cat, locale)}
+          </option>
+        ))}
+      </>
+    );
+  }
 
   const totalCents = tryParsePositiveCents(amount);
   const splitSumCents = useMemo(() => {
@@ -253,6 +310,7 @@ export function RecurringRuleModal({
       startDate,
       nextDueDate: nextDueDate || startDate,
       endDate: endDate || null,
+      autoPost,
       status,
       subscription:
         kind !== 'transfer' && isSubscription
@@ -484,12 +542,7 @@ export function RecurringRuleModal({
                   onChange={(e) => setCategoryId(e.target.value)}
                   className={SELECT_CLASS}
                 >
-                  <option value="">{t('ledger.uncategorized')}</option>
-                  {filteredCategories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {getCategoryDisplayName(cat, locale)}
-                    </option>
-                  ))}
+                  {renderCategorySelectOptions()}
                 </select>
               ) : (
                 <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-950/60">
@@ -506,12 +559,7 @@ export function RecurringRuleModal({
                         }
                         className={SELECT_CLASS}
                       >
-                        <option value="">{t('ledger.uncategorized')}</option>
-                        {filteredCategories.map((cat) => (
-                          <option key={cat.id} value={cat.id}>
-                            {getCategoryDisplayName(cat, locale)}
-                          </option>
-                        ))}
+                        {renderCategorySelectOptions()}
                       </select>
                       <input
                         type="text"
@@ -655,6 +703,25 @@ export function RecurringRuleModal({
                 className={INPUT_CLASS}
               />
             </div>
+          </div>
+
+          {/* Auto-post option */}
+          <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-950/60">
+            <label className="flex items-start gap-2 text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer">
+              <input
+                type="checkbox"
+                data-testid="recurring-autopost-checkbox"
+                checked={autoPost}
+                onChange={(e) => setAutoPost(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
+              />
+              <span>
+                <span className="block">{t('recurring.autoPostLabel')}</span>
+                <span className="mt-0.5 block font-normal text-slate-500 dark:text-slate-400">
+                  {t('recurring.autoPostHint')}
+                </span>
+              </span>
+            </label>
           </div>
 
           {/* Status & Memo */}

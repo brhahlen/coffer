@@ -387,3 +387,126 @@ export function computeProjectedBalances(input: {
     perAccount,
   };
 }
+
+/**
+ * Returns the 35 or 42 ISO dates for a Monday-first calendar month grid.
+ */
+export function buildMonthGridDates(year: number, month: number): string[] {
+  const firstIso = formatIsoDateParts(year, month, 1);
+  const firstUtc = new Date(Date.UTC(year, month - 1, 1));
+  const mondayOffset = (firstUtc.getUTCDay() + 6) % 7; // Mon=0..Sun=6
+  const totalDays = daysInMonth(year, month);
+  const cellCount = Math.ceil((mondayOffset + totalDays) / 7) * 7;
+  const startIso = addDaysIso(firstIso, -mondayOffset);
+
+  const cells: string[] = [];
+  for (let i = 0; i < cellCount; i++) {
+    cells.push(addDaysIso(startIso, i));
+  }
+  return cells;
+}
+
+export interface CalendarDailyBalanceTx {
+  accountId: string;
+  date: string;
+  amountCents: number;
+}
+
+/**
+ * Computes exact end-of-day running balances (in integer minor units) for every day in a
+ * calendar month grid — covering past days (historical posted ledger), today, and future
+ * days (posted + scheduled active occurrences, including intermediate scheduled occurrences
+ * when viewing future months beyond `today`).
+ */
+export function computeCalendarDailyBalances(input: {
+  gridDates: ReadonlyArray<string>;
+  today: string;
+  accounts: ReadonlyArray<ProjectionAccountInput>;
+  balanceBeforeGridByAccount: Readonly<Record<string, number>>;
+  transactions: ReadonlyArray<CalendarDailyBalanceTx>;
+  rules: ReadonlyArray<ProjectionRuleInput>;
+  workspaceCurrency: string;
+  accountId?: string | null;
+}): Map<string, number> {
+  const result = new Map<string, number>();
+  if (input.gridDates.length === 0) return result;
+
+  const focusedAccounts = input.accountId
+    ? input.accounts.filter((a) => a.id === input.accountId)
+    : input.accounts.filter((a) => a.currency === input.workspaceCurrency);
+
+  if (focusedAccounts.length === 0) return result;
+
+  const focusedIds = new Set(focusedAccounts.map((a) => a.id));
+  const gridStart = input.gridDates[0];
+  const gridEnd = input.gridDates[input.gridDates.length - 1];
+
+  // Start with exact opening + posted transactions strictly before gridStart
+  let running = 0n;
+  for (const acc of focusedAccounts) {
+    running += BigInt(assertMinorUnits(input.balanceBeforeGridByAccount[acc.id] ?? 0));
+  }
+
+  // Group posted transactions inside gridStart..gridEnd by date
+  const postedDeltaByDate = new Map<string, bigint>();
+  for (const tx of input.transactions) {
+    if (!focusedIds.has(tx.accountId)) continue;
+    if (tx.date < gridStart || tx.date > gridEnd) continue;
+    postedDeltaByDate.set(
+      tx.date,
+      (postedDeltaByDate.get(tx.date) ?? 0n) + BigInt(assertMinorUnits(tx.amountCents)),
+    );
+  }
+
+  // Expand active scheduled rules up to gridEnd (when gridEnd >= today)
+  const scheduledDeltaByDate = new Map<string, bigint>();
+  let scheduledBeforeGrid = 0n;
+
+  if (gridEnd >= input.today) {
+    for (const rule of input.rules) {
+      if (rule.status !== 'active') continue;
+      if (rule.endDate && rule.nextDueDate > rule.endDate) continue;
+
+      const expandFrom = rule.nextDueDate < input.today ? rule.nextDueDate : input.today;
+      const occurrences = expandRuleOccurrences(rule, expandFrom, gridEnd, 600);
+      const amt = BigInt(assertMinorUnits(rule.amountCents));
+
+      // Compute net delta of one occurrence on the focused account set (transfers net to 0 across same book)
+      let ruleDelta = 0n;
+      if (rule.kind === 'expense' && focusedIds.has(rule.accountId)) {
+        ruleDelta -= amt;
+      } else if (rule.kind === 'income' && focusedIds.has(rule.accountId)) {
+        ruleDelta += amt;
+      } else if (rule.kind === 'transfer') {
+        if (focusedIds.has(rule.accountId)) ruleDelta -= amt;
+        if (rule.transferAccountId && focusedIds.has(rule.transferAccountId)) ruleDelta += amt;
+      }
+      if (ruleDelta === 0n) continue;
+
+      for (const occDate of occurrences) {
+        const bucketDate = occDate < input.today ? input.today : occDate;
+        if (bucketDate < gridStart) {
+          // Viewing a future month beyond today: carry intermediate scheduled cashflow into gridStart
+          scheduledBeforeGrid += ruleDelta;
+        } else if (bucketDate <= gridEnd) {
+          scheduledDeltaByDate.set(
+            bucketDate,
+            (scheduledDeltaByDate.get(bucketDate) ?? 0n) + ruleDelta,
+          );
+        }
+      }
+    }
+  }
+
+  running += scheduledBeforeGrid;
+
+  for (const d of input.gridDates) {
+    running += postedDeltaByDate.get(d) ?? 0n;
+    if (d >= input.today) {
+      running += scheduledDeltaByDate.get(d) ?? 0n;
+    }
+    result.set(d, toSafeNumber(running));
+  }
+
+  return result;
+}

@@ -12,6 +12,7 @@ import type { SupportedLocale } from '@/lib/money';
 import {
   listCrossBookSubscriptionSummaries,
   listRecurringRules,
+  processDueAutoPostRules,
 } from '@/lib/recurring/rules';
 
 export const dynamic = 'force-dynamic';
@@ -25,6 +26,8 @@ export default async function SubscriptionsPage() {
   const locale = (await getLocale()) as SupportedLocale;
   const db = getDb();
   const wsId = ctx.activeWorkspace.id;
+
+  await processDueAutoPostRules(wsId, ctx.user.id);
 
   const [accounts, catRows, payeeRows, subscriptions, bookSummaries] = await Promise.all([
     listAccountsWithBalances(wsId, false),

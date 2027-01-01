@@ -10,13 +10,15 @@ import { listAccountsWithBalances, listTransactions } from '@/lib/ledger/transac
 import { isUuid, todayIsoDate } from '@/lib/ledger/validation';
 import type { SupportedLocale } from '@/lib/money';
 import {
-  addDaysIso,
-  daysInMonth,
-  formatIsoDateParts,
+  buildMonthGridDates,
   PROJECTION_HORIZONS,
   type ProjectionHorizon,
 } from '@/lib/recurring/engine';
-import { listRecurringRules } from '@/lib/recurring/rules';
+import {
+  getBalanceBeforeDateByAccount,
+  listRecurringRules,
+  processDueAutoPostRules,
+} from '@/lib/recurring/rules';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,15 +56,16 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
     : 30;
   const view: 'month' | 'agenda' = sp.view === 'agenda' ? 'agenda' : 'month';
 
-  // Fetch posted transactions across the full visible 42-day grid window
-  const firstOfMonth = formatIsoDateParts(year, month, 1);
-  const lastOfMonth = formatIsoDateParts(year, month, daysInMonth(year, month));
-  const rangeFrom = addDaysIso(firstOfMonth, -7);
-  const rangeTo = addDaysIso(lastOfMonth, 7);
+  // Fetch posted transactions across the exact visible Monday-first calendar grid window
+  const gridDates = buildMonthGridDates(year, month);
+  const gridStart = gridDates[0];
+  const gridEnd = gridDates[gridDates.length - 1];
 
   const locale = (await getLocale()) as SupportedLocale;
   const db = getDb();
   const wsId = ctx.activeWorkspace.id;
+
+  await processDueAutoPostRules(wsId, ctx.user.id, today);
 
   const [accounts, catRows, payeeRows, rules, transactions] = await Promise.all([
     listAccountsWithBalances(wsId, false),
@@ -75,11 +78,17 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
     listRecurringRules(wsId),
     listTransactions({
       workspaceId: wsId,
-      from: rangeFrom,
-      to: rangeTo,
+      from: gridStart,
+      to: gridEnd,
       limit: 500,
     }),
   ]);
+
+  const balanceBeforeGridByAccount = await getBalanceBeforeDateByAccount(
+    wsId,
+    accounts,
+    gridStart,
+  );
 
   return (
     <CalendarView
@@ -93,6 +102,7 @@ export default async function CalendarPage({ searchParams }: CalendarPageProps) 
         currency: a.currency,
         currentBalanceCents: a.currentBalanceCents,
       }))}
+      balanceBeforeGridByAccount={balanceBeforeGridByAccount}
       categories={catRows.map((c) => ({
         id: c.id,
         parentId: c.parentId,

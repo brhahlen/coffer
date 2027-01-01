@@ -18,6 +18,7 @@ describe('parseRecurringRuleBody', () => {
       interval: 1,
       startDate: '2027-01-15',
       nextDueDate: '2027-01-15',
+      autoPost: true,
       subscription: {
         providerUrl: 'https://example.com/billing',
         reminderDaysBefore: 5,
@@ -29,6 +30,7 @@ describe('parseRecurringRuleBody', () => {
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.data.amountCents).toBe(1299);
+      expect(res.data.autoPost).toBe(true);
       expect(res.data.subscription?.providerUrl).toBe('https://example.com/billing');
       expect(res.data.subscription?.reminderDaysBefore).toBe(5);
     }

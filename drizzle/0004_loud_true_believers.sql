@@ -1,0 +1,1 @@
+ALTER TABLE "recurring_rules" ADD COLUMN "auto_post" boolean DEFAULT false NOT NULL;

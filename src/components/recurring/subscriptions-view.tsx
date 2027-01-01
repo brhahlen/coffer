@@ -612,6 +612,11 @@ export function SubscriptionsView({
                       >
                         {t(`recurring.statuses.${sub.status}`)}
                       </span>
+                      {sub.autoPost && (
+                        <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">
+                          {t('recurring.autoPostBadge')}
+                        </span>
+                      )}
                       {sub.subscription?.providerUrl && (
                         <a
                           href={sub.subscription.providerUrl}
