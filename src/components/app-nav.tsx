@@ -15,8 +15,8 @@ const NAV_ITEMS = [
   { key: 'overview', href: '/', icon: LayoutDashboard },
   { key: 'ledger', href: '/ledger', icon: BookOpen },
   { key: 'accounts', href: '/accounts', icon: Landmark },
-  { key: 'categories', href: '/categories', icon: Tags },
-  { key: 'workspaces', href: '/workspaces', icon: FolderKanban },
+  { key: 'categories', href: '/organize', icon: Tags },
+  { key: 'workspaces', href: '/books', icon: FolderKanban },
 ] as const;
 
 function isCurrent(pathname: string, href: string): boolean {

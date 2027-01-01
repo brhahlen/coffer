@@ -207,7 +207,7 @@ export function RegisterView({
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
           <span>{t('ledger.noCategoriesHint')}</span>
           <Link
-            href="/categories"
+            href="/organize"
             className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
           >
             {t('overview.manageCategories')}

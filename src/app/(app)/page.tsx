@@ -66,7 +66,7 @@ export default async function OverviewPage() {
             <span>{t('overview.manageAccounts')}</span>
           </Link>
           <Link
-            href="/categories"
+            href="/organize"
             className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <Tags className="h-4 w-4" aria-hidden="true" />
@@ -198,7 +198,7 @@ export default async function OverviewPage() {
             </h2>
           </div>
           <Link
-            href="/workspaces"
+            href="/books"
             className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
           >
             {t('overview.manageWorkspaces')}
