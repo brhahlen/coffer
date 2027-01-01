@@ -16,6 +16,7 @@ test.describe('Coffer Phase 2 — Calendar, Projected Balances & Subscriptions',
     const checkingName = `Main ${suffix}`;
     const rentName = `Rent ${suffix}`;
     const utilityName = `Utility ${suffix}`;
+    const autoBillName = `Auto Bill ${suffix}`;
     const subName = `Cloud Plan ${suffix}`;
     const today = isoOffsetDays(0);
     const inThreeDays = isoOffsetDays(3);
@@ -30,7 +31,7 @@ test.describe('Coffer Phase 2 — Calendar, Projected Balances & Subscriptions',
     await expect(page.getByTestId('welcome-heading')).toContainText('Welcome, Alex');
     await page.keyboard.press('Escape');
 
-    // 2. Create an isolated book so balances & burn totals are deterministic
+    // 2. Create an isolated book with starter categories so grouped category options & balances are deterministic
     await page.goto('/books');
     await page.getByTestId('new-workspace-name').fill(bookName);
     await Promise.all([
@@ -38,6 +39,13 @@ test.describe('Coffer Phase 2 — Calendar, Projected Balances & Subscriptions',
       page.getByRole('button', { name: 'Create book' }).click(),
     ]);
     await expect(page.getByRole('heading', { name: `Members of ${bookName}` })).toBeVisible();
+
+    await page.goto('/organize');
+    const starterPrompt = page.getByTestId('starter-categories-prompt');
+    if (await starterPrompt.isVisible()) {
+      await page.getByTestId('load-starter-presets').click();
+      await expect(page.getByTestId('categories-tree')).toContainText('Groceries');
+    }
 
     // 3. Create Checking account (€500.00)
     await page.goto('/accounts');
@@ -64,6 +72,12 @@ test.describe('Coffer Phase 2 — Calendar, Projected Balances & Subscriptions',
     // 5. Create scheduled monthly bill €600.00 due today -> triggers Negative projection (-€100.00)
     await page.getByTestId('open-new-recurring-modal').click();
     await expect(page.getByTestId('recurring-rule-modal')).toBeVisible();
+    // Verify grouped parent/child <optgroup> hierarchy matches Ledger category dropdown
+    const optgroupCount = await page
+      .getByTestId('recurring-category-select')
+      .locator('optgroup')
+      .count();
+    expect(optgroupCount).toBeGreaterThan(0);
     await page.getByTestId('recurring-name-input').fill(rentName);
     await page.getByTestId('recurring-amount-input').fill('600.00');
     await page.getByTestId('recurring-account-select').selectOption({ label: checkingName });
@@ -77,6 +91,11 @@ test.describe('Coffer Phase 2 — Calendar, Projected Balances & Subscriptions',
     await expect(page.getByTestId(`due-rule-${rentName}`)).toBeVisible();
     await expect(page.getByTestId('projection-lowest-balance')).toContainText('-€100.00');
     await expect(page.getByTestId('projection-status-badge')).toContainText('Negative');
+    // Verify running end-of-day balance appears in calendar day cell (desktop) and day detail bar
+    await expect(page.getByTestId('calendar-selected-day-balance')).toContainText('-€100.00');
+    if (!isMobile) {
+      await expect(page.getByTestId(`calendar-day-balance-${today}`)).toContainText('-€100.00');
+    }
 
     // Switch projection horizon to 90d & verify chart stays visible
     await page.getByTestId('horizon-90').click();
@@ -127,6 +146,19 @@ test.describe('Coffer Phase 2 — Calendar, Projected Balances & Subscriptions',
     ]);
     await expect(page.getByTestId(`due-rule-${utilityName}`)).not.toBeVisible();
     await expect(page.getByTestId('projection-current-balance')).toContainText('-€100.00');
+
+    // 7b. Create an auto-post bill (€25.00) due today -> auto-posts to ledger on refresh without manual Mark Paid
+    await page.getByTestId('open-new-recurring-modal').click();
+    await page.getByTestId('recurring-name-input').fill(autoBillName);
+    await page.getByTestId('recurring-amount-input').fill('25.00');
+    await page.getByTestId('recurring-start-date-input').fill(today);
+    await page.getByTestId('recurring-autopost-checkbox').check();
+    await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith('/api/recurring') && r.status() === 201),
+      page.getByTestId('recurring-submit-button').click(),
+    ]);
+    await expect(page.getByTestId('projection-current-balance')).toContainText('-€125.00');
+    await expect(page.getByTestId(`due-rule-${autoBillName}`)).not.toBeVisible();
 
     // 8. Navigate to Subscriptions Dashboard
     if (isMobile) {
@@ -236,8 +268,9 @@ test.describe('Coffer Phase 2 — Calendar, Projected Balances & Subscriptions',
     });
     expect(stalePostRes.status()).toBe(409);
 
-    // 11. Confirm Rent was posted to /ledger
+    // 11. Confirm both manually posted Rent and auto-posted Auto Bill appear in /ledger
     await page.goto('/ledger');
     await expect(page.locator('body')).toContainText(rentName);
+    await expect(page.locator('body')).toContainText(autoBillName);
   });
 });

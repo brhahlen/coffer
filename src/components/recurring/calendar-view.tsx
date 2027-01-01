@@ -25,9 +25,9 @@ import { getCategoryDisplayName } from '@/lib/ledger/presets';
 import type { TransactionListItem } from '@/lib/ledger/transactions';
 import { formatCents, parseAmountToCents, type SupportedLocale } from '@/lib/money';
 import {
-  addDaysIso,
+  buildMonthGridDates,
+  computeCalendarDailyBalances,
   computeProjectedBalances,
-  daysInMonth,
   daysUntilIsoDate,
   expandRuleOccurrences,
   formatIsoDateParts,
@@ -52,6 +52,7 @@ interface CalendarViewProps {
   month: number; // 1..12
   today: string;
   accounts: CalendarAccountItem[];
+  balanceBeforeGridByAccount: Record<string, number>;
   categories: RecurringCategoryOption[];
   payees: RecurringPayeeOption[];
   rules: RecurringRuleListItem[];
@@ -80,24 +81,6 @@ function centsToInput(cents: number, locale: SupportedLocale): string {
   return `${major}${locale === 'nl' ? ',' : '.'}${minor}`;
 }
 
-/**
- * Returns the 35 or 42 ISO dates for a Monday-first calendar month grid.
- */
-function buildMonthGrid(year: number, month: number): string[] {
-  const firstIso = formatIsoDateParts(year, month, 1);
-  const firstUtc = new Date(Date.UTC(year, month - 1, 1));
-  const mondayOffset = (firstUtc.getUTCDay() + 6) % 7; // Mon=0..Sun=6
-  const totalDays = daysInMonth(year, month);
-  const cellCount = Math.ceil((mondayOffset + totalDays) / 7) * 7;
-  const startIso = addDaysIso(firstIso, -mondayOffset);
-
-  const cells: string[] = [];
-  for (let i = 0; i < cellCount; i++) {
-    cells.push(addDaysIso(startIso, i));
-  }
-  return cells;
-}
-
 function monthParam(year: number, month: number): string {
   return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`;
 }
@@ -112,6 +95,7 @@ export function CalendarView({
   month,
   today,
   accounts,
+  balanceBeforeGridByAccount,
   categories,
   payees,
   rules,
@@ -157,7 +141,7 @@ export function CalendarView({
   const [busyRuleId, setBusyRuleId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const gridDates = useMemo(() => buildMonthGrid(year, month), [year, month]);
+  const gridDates = useMemo(() => buildMonthGridDates(year, month), [year, month]);
   const gridStart = gridDates[0];
   const gridEnd = gridDates[gridDates.length - 1];
 
@@ -254,22 +238,30 @@ export function CalendarView({
     [accounts, rules, today, horizon, workspaceCurrency, accountFilter, thresholdCents],
   );
 
-  // Full 365-day lookup map so future calendar day cells can display projected end-of-day balance
-  const dayProjectedBalanceMap = useMemo(() => {
-    const full =
-      horizon === 365
-        ? projection
-        : computeProjectedBalances({
-            accounts,
-            rules,
-            today,
-            horizonDays: 365,
-            workspaceCurrency,
-            accountId: accountFilter || null,
-            lowBalanceThresholdCents: thresholdCents,
-          });
-    return new Map(full.points.map((p) => [p.date, p.balanceCents]));
-  }, [accounts, rules, today, horizon, projection, workspaceCurrency, accountFilter, thresholdCents]);
+  // Exact end-of-day running balance for every day cell in the visible month grid (past + future)
+  const dayRunningBalanceMap = useMemo(
+    () =>
+      computeCalendarDailyBalances({
+        gridDates,
+        today,
+        accounts,
+        balanceBeforeGridByAccount,
+        transactions,
+        rules,
+        workspaceCurrency,
+        accountId: accountFilter || null,
+      }),
+    [
+      gridDates,
+      today,
+      accounts,
+      balanceBeforeGridByAccount,
+      transactions,
+      rules,
+      workspaceCurrency,
+      accountFilter,
+    ],
+  );
 
   const agendaDates = useMemo(() => {
     const monthDates = gridDates.filter((d) => d.startsWith(currentMonthPrefix));
@@ -460,7 +452,7 @@ export function CalendarView({
 
   const selectedDayPosted = postedByDate.get(selectedDay) ?? [];
   const selectedDayScheduled = scheduledByDate.get(selectedDay) ?? [];
-  const selectedDayProjectedBalance = dayProjectedBalanceMap.get(selectedDay);
+  const selectedDayRunningBalance = dayRunningBalanceMap.get(selectedDay);
 
   return (
     <div className="space-y-6">
@@ -792,12 +784,7 @@ export function CalendarView({
                 const posted = postedByDate.get(isoDate) ?? [];
                 const scheduled = scheduledByDate.get(isoDate) ?? [];
                 const totalItems = posted.length + scheduled.length;
-                const eodProjected = dayProjectedBalanceMap.get(isoDate);
-                const isDipWarning =
-                  eodProjected !== undefined &&
-                  isoDate >= today &&
-                  totalItems > 0 &&
-                  eodProjected < thresholdCents;
+                const eodBalance = dayRunningBalanceMap.get(isoDate);
 
                 // Combine up to 3 preview pills on desktop (scheduled first on future days, posted first on past)
                 const previewItems: Array<{
@@ -866,20 +853,6 @@ export function CalendarView({
                       >
                         {dayNumber}
                       </span>
-                      {isDipWarning && eodProjected !== undefined && (
-                        <span
-                          title={t('calendar.projectedBalanceTooltip', {
-                            amount: formatCents(eodProjected, locale, projection.currency),
-                          })}
-                          className={`hidden rounded px-1 py-0.5 text-[9px] font-semibold tabular-nums lg:inline ${
-                            eodProjected < 0
-                              ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
-                              : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                          }`}
-                        >
-                          {formatCents(eodProjected, locale, projection.currency)}
-                        </span>
-                      )}
                     </div>
 
                     {/* Mobile compact dot summary */}
@@ -927,6 +900,27 @@ export function CalendarView({
                         </div>
                       )}
                     </div>
+
+                    {/* Bottom-right running end-of-day balance (desktop) */}
+                    {eodBalance !== undefined && (
+                      <div
+                        data-testid={`calendar-day-balance-${isoDate}`}
+                        title={t('calendar.dayBalanceTooltip', {
+                          amount: formatCents(eodBalance, locale, projection.currency),
+                        })}
+                        className={`mt-auto hidden pt-1.5 text-right text-[10px] tabular-nums sm:block ${
+                          eodBalance < 0
+                            ? 'font-semibold text-rose-700 dark:text-rose-400'
+                            : eodBalance < thresholdCents
+                              ? 'font-semibold text-amber-700 dark:text-amber-400'
+                              : inMonth
+                                ? 'font-medium text-slate-500 dark:text-slate-400'
+                                : 'text-slate-400 dark:text-slate-600'
+                        }`}
+                      >
+                        {formatCents(eodBalance, locale, projection.currency)}
+                      </div>
+                    )}
                   </button>
                 );
               })}
@@ -942,19 +936,20 @@ export function CalendarView({
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                     {selectedDay}
                   </h3>
-                  {selectedDayProjectedBalance !== undefined && selectedDay >= today && (
+                  {selectedDayRunningBalance !== undefined && (
                     <span
+                      data-testid="calendar-selected-day-balance"
                       className={`rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${
-                        selectedDayProjectedBalance < 0
+                        selectedDayRunningBalance < 0
                           ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
-                          : selectedDayProjectedBalance < thresholdCents
+                          : selectedDayRunningBalance < thresholdCents
                             ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
                             : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
                       }`}
                     >
-                      {t('calendar.projectedEod', {
+                      {t(selectedDay >= today ? 'calendar.projectedEod' : 'calendar.eodBalance', {
                         amount: formatCents(
-                          selectedDayProjectedBalance,
+                          selectedDayRunningBalance,
                           locale,
                           projection.currency,
                         ),
@@ -1128,11 +1123,11 @@ export function CalendarView({
                       <span>
                         {d} {d === today ? `· ${t('calendar.today')}` : ''}
                       </span>
-                      {dayProjectedBalanceMap.get(d) !== undefined && d >= today && (
+                      {dayRunningBalanceMap.get(d) !== undefined && (
                         <span className="tabular-nums">
-                          {t('calendar.projectedEod', {
+                          {t(d >= today ? 'calendar.projectedEod' : 'calendar.eodBalance', {
                             amount: formatCents(
-                              dayProjectedBalanceMap.get(d)!,
+                              dayRunningBalanceMap.get(d)!,
                               locale,
                               projection.currency,
                             ),
@@ -1531,6 +1526,11 @@ export function CalendarView({
                     {rule.subscription && (
                       <span className="rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
                         {t('subscriptions.badge')}
+                      </span>
+                    )}
+                    {rule.autoPost && (
+                      <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">
+                        {t('recurring.autoPostBadge')}
                       </span>
                     )}
                     {rule.status !== 'active' && (

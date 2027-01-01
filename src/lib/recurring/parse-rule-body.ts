@@ -40,6 +40,7 @@ export interface UpsertRecurringRuleInput {
   startDate: string;
   nextDueDate: string;
   endDate: string | null;
+  autoPost: boolean;
   status: RecurringStatus;
   subscription: SubscriptionInput | null;
 }
@@ -130,6 +131,8 @@ export function parseRecurringRuleBody(
     endDate = body.endDate;
   }
 
+  const autoPost = body.autoPost === true;
+
   const status: RecurringStatus =
     body.status === undefined ? 'active' : isRecurringStatus(body.status) ? body.status : 'active';
   if (body.status !== undefined && !isRecurringStatus(body.status)) {
@@ -203,6 +206,7 @@ export function parseRecurringRuleBody(
         startDate: rawStart,
         nextDueDate: rawNext,
         endDate,
+        autoPost,
         status,
         subscription: null,
       },
@@ -285,6 +289,7 @@ export function parseRecurringRuleBody(
       startDate: rawStart,
       nextDueDate: rawNext,
       endDate,
+      autoPost,
       status,
       subscription,
     },
