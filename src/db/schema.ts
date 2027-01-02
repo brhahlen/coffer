@@ -348,6 +348,9 @@ export const savingsGoals = pgTable(
     name: text('name').notNull(),
     mode: text('mode').$type<SavingsGoalMode>().notNull().default('virtual'),
     accountId: uuid('account_id').references(() => accounts.id, { onDelete: 'set null' }),
+    recurringRuleId: uuid('recurring_rule_id').references(() => recurringRules.id, {
+      onDelete: 'set null',
+    }),
     targetAmountCents: minorUnits('target_amount_cents').notNull(),
     earmarkedCents: minorUnits('earmarked_cents').notNull().default(0),
     monthlyContributionCents: minorUnits('monthly_contribution_cents'),
@@ -360,6 +363,7 @@ export const savingsGoals = pgTable(
   },
   (table) => [
     index('savings_goals_workspace_idx').on(table.workspaceId, table.isArchived, table.sortOrder),
+    index('savings_goals_recurring_rule_idx').on(table.recurringRuleId),
   ],
 );
 

@@ -1,0 +1,3 @@
+ALTER TABLE "savings_goals" ADD COLUMN "recurring_rule_id" uuid;--> statement-breakpoint
+ALTER TABLE "savings_goals" ADD CONSTRAINT "savings_goals_recurring_rule_id_recurring_rules_id_fk" FOREIGN KEY ("recurring_rule_id") REFERENCES "public"."recurring_rules"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "savings_goals_recurring_rule_idx" ON "savings_goals" USING btree ("recurring_rule_id");

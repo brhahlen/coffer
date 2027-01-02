@@ -25,6 +25,7 @@ export interface CreateSavingsGoalInput {
   name: string;
   mode: SavingsGoalMode;
   accountId: string | null;
+  recurringRuleId: string | null;
   targetAmountCents: number;
   earmarkedCents: number;
   monthlyContributionCents: number | null;
@@ -36,6 +37,7 @@ export interface PatchSavingsGoalInput {
   name?: string;
   mode?: SavingsGoalMode;
   accountId?: string | null;
+  recurringRuleId?: string | null;
   targetAmountCents?: number;
   earmarkedCents?: number;
   earmarkDeltaCents?: number;
@@ -169,6 +171,14 @@ export function parseCreateGoalBody(
     return { ok: false, error: 'Linked goals require an account' };
   }
 
+  let recurringRuleId: string | null = null;
+  if (body.recurringRuleId !== undefined && body.recurringRuleId !== null && body.recurringRuleId !== '') {
+    if (!isUuid(body.recurringRuleId)) {
+      return { ok: false, error: 'recurringRuleId must be a valid UUID' };
+    }
+    recurringRuleId = body.recurringRuleId;
+  }
+
   const targetAmountCents = parseMinorUnitsInput(body.targetAmountCents ?? body.targetAmount);
   if (targetAmountCents === null || targetAmountCents <= 0) {
     return { ok: false, error: 'Target amount must be a positive monetary amount' };
@@ -206,6 +216,7 @@ export function parseCreateGoalBody(
       name,
       mode,
       accountId: accRes.value,
+      recurringRuleId,
       targetAmountCents,
       earmarkedCents,
       monthlyContributionCents: monthlyRes.value,
@@ -241,6 +252,16 @@ export function parsePatchGoalBody(
     const accRes = parseOptionalAccountId(body.accountId);
     if (!accRes.ok) return accRes;
     data.accountId = accRes.value;
+  }
+
+  if (body.recurringRuleId !== undefined) {
+    if (body.recurringRuleId === null || body.recurringRuleId === '') {
+      data.recurringRuleId = null;
+    } else if (!isUuid(body.recurringRuleId)) {
+      return { ok: false, error: 'recurringRuleId must be a valid UUID' };
+    } else {
+      data.recurringRuleId = body.recurringRuleId;
+    }
   }
 
   if (body.targetAmountCents !== undefined || body.targetAmount !== undefined) {

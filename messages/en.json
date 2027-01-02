@@ -368,7 +368,9 @@
     "inDays": "in {days}d",
     "cancelledOn": "Cancelled {date}",
     "manualRenew": "Manual renewal",
-    "cancelAction": "Cancel subscription"
+    "cancelAction": "Cancel subscription",
+    "savedGoalBadge": "Saved {saved} / {target} ({percent}%)",
+    "createSinkingFund": "+ Create sinking fund"
   },
   "safeToSpend": {
     "title": "Safe to spend",
@@ -439,6 +441,10 @@
     "modeLinkedBadge": "Linked · {account}",
     "modeVirtualAccountBadge": "Virtual · {account}",
     "modeVirtualBookBadge": "Virtual",
+    "linkedBillLabel": "Link to scheduled bill / subscription (optional)",
+    "noLinkedBill": "Not linked to a recurring bill",
+    "linkedBillSyncHint": "Target amount and due date stay synced automatically while the rule is active.",
+    "linkedBillBadge": "Synced · {name}",
     "reachedBadge": "Reached",
     "ofTarget": "of {target}",
     "reachedMeta": "Target reached",

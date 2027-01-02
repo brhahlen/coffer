@@ -411,6 +411,55 @@ export function computeMonthlyBudgets(input: {
   };
 }
 
+export interface LinkedRecurringRuleSummary {
+  id: string;
+  name: string;
+  amountCents: number;
+  normalizedMonthlyCents: number;
+  nextDueDate: string;
+  status: RecurringStatus;
+}
+
+/**
+ * Resolves a goal's effective target amount, target date, and monthly contribution when linked to a
+ * recurring bill or subscription. Active linked rules keep target amount and due date live-synced;
+ * paused, cancelled, or deleted rules gracefully fall back to the goal's stored values.
+ */
+export function resolveGoalWithLinkedRule<
+  T extends Pick<
+    SavingsGoalInput,
+    'targetAmountCents' | 'targetDate' | 'monthlyContributionCents'
+  >,
+>(
+  goal: T,
+  linkedRule: LinkedRecurringRuleSummary | null | undefined,
+): {
+  targetAmountCents: number;
+  targetDate: string | null;
+  monthlyContributionCents: number | null;
+  isSyncedToRule: boolean;
+} {
+  if (linkedRule && linkedRule.status === 'active') {
+    return {
+      targetAmountCents: assertMinorUnits(linkedRule.amountCents),
+      targetDate: linkedRule.nextDueDate,
+      monthlyContributionCents:
+        goal.monthlyContributionCents !== null && goal.monthlyContributionCents > 0
+          ? goal.monthlyContributionCents
+          : linkedRule.normalizedMonthlyCents > 0
+            ? linkedRule.normalizedMonthlyCents
+            : null,
+      isSyncedToRule: true,
+    };
+  }
+  return {
+    targetAmountCents: goal.targetAmountCents,
+    targetDate: goal.targetDate,
+    monthlyContributionCents: goal.monthlyContributionCents,
+    isSyncedToRule: false,
+  };
+}
+
 /**
  * Computes exact progress, ceiling monthly-needed pace, and ETA for a linked or virtual savings goal.
  */

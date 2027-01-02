@@ -14,7 +14,7 @@ import {
   listSavingsGoals,
 } from '@/lib/budgets/service';
 import { listAccountsWithBalances } from '@/lib/ledger/transactions';
-import { todayIsoDate } from '@/lib/ledger/validation';
+import { isUuid, todayIsoDate } from '@/lib/ledger/validation';
 import type { SupportedLocale } from '@/lib/money';
 import { listRecurringRules, processDueAutoPostRules } from '@/lib/recurring/rules';
 
@@ -23,7 +23,7 @@ export const dynamic = 'force-dynamic';
 export default async function BudgetsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; tab?: string }>;
+  searchParams: Promise<{ month?: string; tab?: string; fromRule?: string }>;
 }) {
   const ctx = await getCurrentUser();
   if (!ctx || !ctx.activeWorkspace) {
@@ -35,7 +35,8 @@ export default async function BudgetsPage({
   const today = todayIsoDate();
   const currentYm = currentYearMonth(today);
   const selectedMonth = params.month && isYearMonth(params.month) ? params.month : currentYm;
-  const initialTab = params.tab === 'goals' ? 'goals' : 'budgets';
+  const initialFromRuleId = params.fromRule && isUuid(params.fromRule) ? params.fromRule : null;
+  const initialTab = params.tab === 'goals' || initialFromRuleId ? 'goals' : 'budgets';
 
   const wsId = ctx.activeWorkspace.id;
   const wsCurrency = ctx.activeWorkspace.currency;
@@ -82,6 +83,21 @@ export default async function BudgetsPage({
     },
   );
 
+  const expenseRules = rules
+    .filter((r) => r.kind === 'expense' && r.status !== 'cancelled')
+    .map((r) => ({
+      id: r.id,
+      name: r.name,
+      amountCents: r.amountCents,
+      normalizedMonthlyCents: r.normalizedMonthlyCents,
+      nextDueDate: r.nextDueDate,
+      frequency: r.frequency,
+      accountId: r.accountId,
+      accountName: r.accountName,
+      accountCurrency: r.accountCurrency,
+      isSubscription: Boolean(r.subscription),
+    }));
+
   return (
     <BudgetsGoalsView
       key={`${wsId}-${selectedMonth}`}
@@ -89,6 +105,7 @@ export default async function BudgetsPage({
       currentMonth={currentYm}
       selectedMonth={selectedMonth}
       initialTab={initialTab}
+      initialFromRuleId={initialFromRuleId}
       workspaceCurrency={wsCurrency}
       accounts={accounts.map((a) => {
         const alloc = allocationsMap.get(a.id);
@@ -109,6 +126,7 @@ export default async function BudgetsPage({
         name: c.name,
         presetKey: c.presetKey,
       }))}
+      expenseRules={expenseRules}
       budgetSnapshot={budgetSnapshot}
       goals={goals}
       safeToSpend={safeToSpend}

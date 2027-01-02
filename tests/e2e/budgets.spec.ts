@@ -170,11 +170,40 @@ test.describe('Coffer Phase 3 — Budgets, Sinking-Fund Savings Goals & Safe-to-
     await expect(page.getByTestId('safe-to-spend-budgets')).toContainText('200.00');
     await expect(page.getByTestId('safe-to-spend-amount')).toContainText('700.00');
 
-    // 9. Switch to Goals tab -> create 1 Linked goal + 2 Virtual sinking-fund goals inside Savings
-    await page.getByTestId('goals-tab').click();
-    await expect(page).toHaveURL(/tab=goals/);
+    // 9. Create a yearly subscription on Checking -> create linked sinking fund from /subscriptions shortcut
+    const yearlySubName = `Annual Suite ${suffix}`;
+    const subCreateRes = await page.request.post('/api/recurring', {
+      data: {
+        name: yearlySubName,
+        kind: 'expense',
+        accountId: checkingAcc.id,
+        amount: '219.99',
+        frequency: 'yearly',
+        startDate: inFiveMonths,
+        subscription: { reminderDaysBefore: 7, autoRenew: true },
+      },
+    });
+    expect(subCreateRes.status()).toBe(201);
 
-    // 9a. Virtual sinking fund #1: Annual Plan (€219.99 target, €0 earmarked, €18.33/mo) in Savings
+    await page.goto('/subscriptions');
+    await expect(page.getByTestId(`sub-create-goal-${yearlySubName}`)).toBeVisible();
+    await page.getByTestId(`sub-create-goal-${yearlySubName}`).click();
+    await expect(page).toHaveURL(/\/budgets\?tab=goals&fromRule=/);
+    await expect(page.getByTestId('goal-modal')).toBeVisible();
+    await expect(page.getByTestId('goal-name-input')).toHaveValue(yearlySubName);
+    await expect(page.getByTestId('goal-target-input')).toHaveValue('219.99');
+    await expect(page.getByTestId('goal-monthly-input')).toHaveValue('18.33');
+    await page.getByTestId('goal-account-select').selectOption({
+      label: `${savingsName} (€1,000.00)`,
+    });
+    await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith('/api/goals') && r.status() === 201),
+      page.getByTestId('goal-submit-button').click(),
+    ]);
+    await expect(page.getByTestId(`goal-card-${yearlySubName}`)).toBeVisible();
+    await expect(page.getByTestId(`goal-linked-rule-${yearlySubName}`)).toContainText(yearlySubName);
+
+    // 9a. Virtual sinking fund #2: Annual Plan (€219.99 target, €0 earmarked, €18.33/mo) in Savings
     await page.getByTestId('open-goal-modal').click();
     await expect(page.getByTestId('goal-modal')).toBeVisible();
     await page.getByTestId('goal-name-input').fill(annualSubGoal);
@@ -190,7 +219,7 @@ test.describe('Coffer Phase 3 — Budgets, Sinking-Fund Savings Goals & Safe-to-
     ]);
     await expect(page.getByTestId(`goal-card-${annualSubGoal}`)).toBeVisible();
 
-    // 9b. Virtual sinking fund #2: Club Fund (€450.00 target, €450.00 earmarked, €75.00/mo) in Savings
+    // 9b. Virtual sinking fund #3: Club Fund (€450.00 target, €450.00 earmarked, €75.00/mo) in Savings
     await page.getByTestId('open-goal-modal').click();
     await page.getByTestId('goal-name-input').fill(clubGoal);
     await page.getByTestId('goal-account-select').selectOption({
@@ -212,13 +241,21 @@ test.describe('Coffer Phase 3 — Budgets, Sinking-Fund Savings Goals & Safe-to-
     // Safe-to-Spend stays €700.00 because Savings goals do NOT double-deduct from Checking!
     await expect(page.getByTestId('safe-to-spend-amount')).toContainText('700.00');
 
-    // 9c. 1-click Fund Monthly allocates +€18.33 to Annual Plan and +€75.00 to Club Fund (rolling over €450 -> €525)
+    // 9c. 1-click Fund Monthly allocates +€18.33 to Annual Suite & Annual Plan and +€75.00 to Club Fund
     await Promise.all([
       page.waitForResponse((r) => r.url().endsWith('/api/goals/fund-monthly') && r.ok()),
       page.getByTestId('fund-monthly-goals-btn').click(),
     ]);
+    await expect(page.getByTestId(`goal-current-${yearlySubName}`)).toContainText('18.33');
     await expect(page.getByTestId(`goal-current-${annualSubGoal}`)).toContainText('18.33');
     await expect(page.getByTestId(`goal-current-${clubGoal}`)).toContainText('525.00');
+
+    // Verify /subscriptions now shows the live Saved €18.33 / €219.99 (8%) badge for Annual Suite
+    await page.goto('/subscriptions');
+    await expect(page.getByTestId(`sub-goal-badge-${yearlySubName}`)).toContainText('18.33');
+    await expect(page.getByTestId(`sub-goal-badge-${yearlySubName}`)).toContainText('219.99');
+    await page.getByTestId(`sub-goal-badge-${yearlySubName}`).click();
+    await expect(page).toHaveURL(/\/budgets\?tab=goals/);
 
     // 9d. Partial Release + Atomic Transfer on Club Fund: release €382.50 -> transfer Savings -> Checking
     await page.getByTestId(`goal-release-${clubGoal}`).click();

@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
+  Link2,
   PiggyBank,
   Plus,
   RefreshCw,
@@ -15,10 +16,10 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
-import type { AccountType, SavingsGoalMode } from '@/db/schema';
+import type { AccountType, RecurrenceFrequency, SavingsGoalMode } from '@/db/schema';
 import {
   addMonthsYm,
   parseYearMonth,
@@ -48,14 +49,29 @@ export interface BudgetExpenseCategoryOption {
   presetKey: string | null;
 }
 
+export interface GoalExpenseRuleOption {
+  id: string;
+  name: string;
+  amountCents: number;
+  normalizedMonthlyCents: number;
+  nextDueDate: string;
+  frequency: RecurrenceFrequency;
+  accountId: string;
+  accountName: string;
+  accountCurrency: string;
+  isSubscription: boolean;
+}
+
 interface BudgetsGoalsViewProps {
   today: string;
   currentMonth: string;
   selectedMonth: string;
   initialTab: 'budgets' | 'goals';
+  initialFromRuleId: string | null;
   workspaceCurrency: string;
   accounts: BudgetAccountOption[];
   expenseCategories: BudgetExpenseCategoryOption[];
+  expenseRules: GoalExpenseRuleOption[];
   budgetSnapshot: BudgetMonthSnapshot;
   goals: SavingsGoalView[];
   safeToSpend: SafeToSpendResult;
@@ -91,9 +107,11 @@ export function BudgetsGoalsView({
   currentMonth,
   selectedMonth,
   initialTab,
+  initialFromRuleId,
   workspaceCurrency,
   accounts,
   expenseCategories,
+  expenseRules,
   budgetSnapshot,
   goals,
   safeToSpend,
@@ -122,11 +140,13 @@ export function BudgetsGoalsView({
   const [goalName, setGoalName] = useState('');
   const [goalMode, setGoalMode] = useState<SavingsGoalMode>('virtual');
   const [goalAccountId, setGoalAccountId] = useState('');
+  const [goalRuleId, setGoalRuleId] = useState('');
   const [goalTarget, setGoalTarget] = useState('');
   const [goalEarmarked, setGoalEarmarked] = useState('0');
   const [goalMonthly, setGoalMonthly] = useState('');
   const [goalTargetDate, setGoalTargetDate] = useState('');
   const [goalNotes, setGoalNotes] = useState('');
+  const consumedFromRuleRef = useRef(false);
 
   // Goal allocate / release modal state
   const [adjustGoal, setAdjustGoal] = useState<{
@@ -184,6 +204,35 @@ export function BudgetsGoalsView({
       return a.name.localeCompare(b.name);
     });
   }, [accounts]);
+
+  // Sort subscriptions first in recurring rule dropdown
+  const sortedExpenseRules = useMemo(() => {
+    return [...expenseRules].sort((a, b) => {
+      if (a.isSubscription && !b.isSubscription) return -1;
+      if (!a.isSubscription && b.isSubscription) return 1;
+      return a.name.localeCompare(b.name);
+    });
+  }, [expenseRules]);
+
+  // Auto-open New Goal modal when navigated from /subscriptions?fromRule=<id>
+  useEffect(() => {
+    if (!canEdit || !initialFromRuleId || consumedFromRuleRef.current) return;
+    const rule = expenseRules.find((r) => r.id === initialFromRuleId);
+    if (!rule) return;
+    consumedFromRuleRef.current = true;
+    const savingsDefault = sortedAccountsForGoals.find((a) => a.type === 'savings');
+    setEditingGoal(null);
+    setGoalName(rule.name);
+    setGoalMode('virtual');
+    setGoalAccountId(savingsDefault?.id ?? '');
+    setGoalRuleId(rule.id);
+    setGoalTarget(centsToInput(rule.amountCents, locale));
+    setGoalEarmarked('0');
+    setGoalMonthly(centsToInput(rule.normalizedMonthlyCents, locale));
+    setGoalTargetDate(rule.nextDueDate);
+    setGoalNotes('');
+    setGoalModalOpen(true);
+  }, [canEdit, initialFromRuleId, expenseRules, sortedAccountsForGoals, locale]);
 
   const activeGoals = useMemo(() => goals.filter((g) => !g.isArchived), [goals]);
   const visibleGoals = showArchivedGoals ? goals : activeGoals;
@@ -312,6 +361,7 @@ export function BudgetsGoalsView({
     setGoalMode('virtual');
     const savingsDefault = sortedAccountsForGoals.find((a) => a.type === 'savings');
     setGoalAccountId(savingsDefault?.id ?? '');
+    setGoalRuleId('');
     setGoalTarget('');
     setGoalEarmarked('0');
     setGoalMonthly('');
@@ -327,6 +377,7 @@ export function BudgetsGoalsView({
     setGoalName(goal.name);
     setGoalMode(goal.mode);
     setGoalAccountId(goal.accountId ?? '');
+    setGoalRuleId(goal.recurringRuleId ?? '');
     setGoalTarget(centsToInput(goal.targetAmountCents, locale));
     setGoalEarmarked(centsToInput(goal.earmarkedCents, locale));
     setGoalMonthly(
@@ -335,6 +386,18 @@ export function BudgetsGoalsView({
     setGoalTargetDate(goal.targetDate ?? '');
     setGoalNotes(goal.notes ?? '');
     setGoalModalOpen(true);
+  }
+
+  function handleSelectGoalRule(ruleId: string) {
+    setGoalRuleId(ruleId);
+    const rule = expenseRules.find((r) => r.id === ruleId);
+    if (!rule) return;
+    if (!goalName.trim() || !editingGoal) {
+      setGoalName(rule.name);
+    }
+    setGoalTarget(centsToInput(rule.amountCents, locale));
+    setGoalMonthly(centsToInput(rule.normalizedMonthlyCents, locale));
+    setGoalTargetDate(rule.nextDueDate);
   }
 
   async function handleSaveGoal(e: React.FormEvent) {
@@ -346,6 +409,7 @@ export function BudgetsGoalsView({
         name: goalName,
         mode: goalMode,
         accountId: goalAccountId || null,
+        recurringRuleId: goalRuleId || null,
         targetAmount: goalTarget,
         earmarked: goalMode === 'virtual' ? goalEarmarked || '0' : undefined,
         monthlyContribution: goalMonthly || null,
@@ -438,12 +502,23 @@ export function BudgetsGoalsView({
       setAdjustAmount(centsToInput(goal.earmarkedCents, locale));
     }
     setAlsoTransfer(false);
-    const destDefault = accounts.find(
-      (a) =>
-        a.id !== goal.accountId &&
-        (!goal.accountCurrency || a.currency === goal.accountCurrency) &&
-        a.type === 'checking',
-    ) ??
+    // Prefer the exact account billed by a linked recurring rule, then any checking account
+    const linkedBillAcc =
+      goal.linkedRuleAccountId && goal.linkedRuleAccountId !== goal.accountId
+        ? accounts.find(
+            (a) =>
+              a.id === goal.linkedRuleAccountId &&
+              (!goal.accountCurrency || a.currency === goal.accountCurrency),
+          )
+        : undefined;
+    const destDefault =
+      linkedBillAcc ??
+      accounts.find(
+        (a) =>
+          a.id !== goal.accountId &&
+          (!goal.accountCurrency || a.currency === goal.accountCurrency) &&
+          a.type === 'checking',
+      ) ??
       accounts.find(
         (a) =>
           a.id !== goal.accountId &&
@@ -1142,6 +1217,15 @@ export function BudgetsGoalsView({
                                   })
                                 : t('goals.modeVirtualBookBadge')}
                           </span>
+                          {goal.linkedRuleName && (
+                            <span
+                              data-testid={`goal-linked-rule-${goal.name}`}
+                              className="inline-flex items-center gap-1 rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
+                            >
+                              <Link2 className="h-3 w-3" aria-hidden="true" />
+                              <span>{t('goals.linkedBillBadge', { name: goal.linkedRuleName })}</span>
+                            </span>
+                          )}
                           {goal.isReached && (
                             <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
                               {t('goals.reachedBadge')}
@@ -1499,6 +1583,33 @@ export function BudgetsGoalsView({
               </div>
 
               <form onSubmit={handleSaveGoal} className="space-y-3.5">
+                {sortedExpenseRules.length > 0 && (
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      {t('goals.linkedBillLabel')}
+                    </span>
+                    <select
+                      data-testid="goal-rule-select"
+                      value={goalRuleId}
+                      onChange={(e) => handleSelectGoalRule(e.target.value)}
+                      className={SELECT_CLASS}
+                    >
+                      <option value="">{t('goals.noLinkedBill')}</option>
+                      {sortedExpenseRules.map((rule) => (
+                        <option key={rule.id} value={rule.id}>
+                          {rule.name} ({formatCents(rule.amountCents, locale, rule.accountCurrency)}{' '}
+                          · {t(`recurring.frequencies.${rule.frequency}`)})
+                        </option>
+                      ))}
+                    </select>
+                    {goalRuleId && (
+                      <span className="mt-1 block text-[11px] text-slate-500 dark:text-slate-400">
+                        {t('goals.linkedBillSyncHint')}
+                      </span>
+                    )}
+                  </label>
+                )}
+
                 <label className="block">
                   <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
                     {t('goals.nameLabel')}

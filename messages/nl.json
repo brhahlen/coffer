@@ -368,7 +368,9 @@
     "inDays": "over {days}d",
     "cancelledOn": "Opgezegd op {date}",
     "manualRenew": "Handmatige verlenging",
-    "cancelAction": "Abonnement opzeggen"
+    "cancelAction": "Abonnement opzeggen",
+    "savedGoalBadge": "Gespaard {saved} / {target} ({percent}%)",
+    "createSinkingFund": "+ Spaarpotje aanmaken"
   },
   "safeToSpend": {
     "title": "Vrij te besteden",
@@ -439,6 +441,10 @@
     "modeLinkedBadge": "Gekoppeld · {account}",
     "modeVirtualAccountBadge": "Potje · {account}",
     "modeVirtualBookBadge": "Virtueel",
+    "linkedBillLabel": "Koppel aan geplande rekening / abonnement (optioneel)",
+    "noLinkedBill": "Niet gekoppeld aan een terugkerende rekening",
+    "linkedBillSyncHint": "Doelbedrag en vervaldatum blijven automatisch gesynchroniseerd zolang de regel actief is.",
+    "linkedBillBadge": "Gekoppeld · {name}",
     "reachedBadge": "Behaald",
     "ofTarget": "van {target}",
     "reachedMeta": "Doel behaald",

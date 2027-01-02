@@ -4,10 +4,12 @@ import {
   accounts,
   budgets,
   categories,
+  recurringRules,
   savingsGoals,
   transactions,
   transactionSplits,
   type AccountType,
+  type RecurringStatus,
   type SavingsGoalMode,
 } from '@/db/schema';
 import {
@@ -26,6 +28,7 @@ import {
   computeScheduledMonthlyInflowsByAccount,
   currentYearMonth,
   monthDateRange,
+  resolveGoalWithLinkedRule,
   type AccountGoalAllocation,
   type BudgetMonthSnapshot,
   type SafeToSpendResult,
@@ -48,6 +51,12 @@ export interface SavingsGoalView extends SavingsGoalProgress {
   accountName: string | null;
   accountType: AccountType | null;
   accountCurrency: string | null;
+  recurringRuleId: string | null;
+  linkedRuleName: string | null;
+  linkedRuleAccountId: string | null;
+  linkedRuleAccountName: string | null;
+  linkedRuleStatus: RecurringStatus | null;
+  isSyncedToRule: boolean;
   targetAmountCents: number;
   earmarkedCents: number;
   monthlyContributionCents: number | null;
@@ -257,12 +266,21 @@ export async function listSavingsGoals(
   if (goalRows.length === 0) return [];
 
   const accountMap = new Map(wsAccounts.map((a) => [a.id, a]));
+  const ruleMap = new Map(wsRules.map((r) => [r.id, r]));
   const scheduledInflows = computeScheduledMonthlyInflowsByAccount(wsRules);
 
   return goalRows.map((goal) => {
     const acc = goal.accountId ? accountMap.get(goal.accountId) : undefined;
+    const linkedRule = goal.recurringRuleId ? ruleMap.get(goal.recurringRuleId) : undefined;
+    const resolved = resolveGoalWithLinkedRule(goal, linkedRule);
     const progress = computeSavingsGoalProgress({
-      goal,
+      goal: {
+        mode: goal.mode,
+        targetAmountCents: resolved.targetAmountCents,
+        earmarkedCents: goal.earmarkedCents,
+        monthlyContributionCents: resolved.monthlyContributionCents,
+        targetDate: resolved.targetDate,
+      },
       today,
       accountBalanceCents: acc ? acc.currentBalanceCents : null,
       scheduledMonthlyTransferCents: acc ? (scheduledInflows.get(acc.id) ?? 0) : 0,
@@ -277,10 +295,16 @@ export async function listSavingsGoals(
       accountName: acc?.name ?? null,
       accountType: acc?.type ?? null,
       accountCurrency: acc?.currency ?? null,
-      targetAmountCents: goal.targetAmountCents,
+      recurringRuleId: goal.recurringRuleId,
+      linkedRuleName: linkedRule?.name ?? null,
+      linkedRuleAccountId: linkedRule?.accountId ?? null,
+      linkedRuleAccountName: linkedRule?.accountName ?? null,
+      linkedRuleStatus: linkedRule?.status ?? null,
+      isSyncedToRule: resolved.isSyncedToRule,
+      targetAmountCents: resolved.targetAmountCents,
       earmarkedCents: goal.earmarkedCents,
-      monthlyContributionCents: goal.monthlyContributionCents,
-      targetDate: goal.targetDate,
+      monthlyContributionCents: resolved.monthlyContributionCents,
+      targetDate: resolved.targetDate,
       notes: goal.notes,
       isArchived: goal.isArchived,
       sortOrder: goal.sortOrder,
@@ -327,12 +351,33 @@ async function assertAccountInWorkspace(workspaceId: string, accountId: string):
   }
 }
 
+async function assertExpenseRuleInWorkspace(
+  workspaceId: string,
+  recurringRuleId: string,
+): Promise<void> {
+  const db = getDb();
+  const [rule] = await db
+    .select({ id: recurringRules.id, kind: recurringRules.kind })
+    .from(recurringRules)
+    .where(and(eq(recurringRules.id, recurringRuleId), eq(recurringRules.workspaceId, workspaceId)))
+    .limit(1);
+  if (!rule) {
+    throw new LedgerError('Recurring rule not found in active workspace', 404);
+  }
+  if (rule.kind !== 'expense') {
+    throw new LedgerError('Only recurring expenses/subscriptions can be linked to a goal', 400);
+  }
+}
+
 export async function createSavingsGoal(
   workspaceId: string,
   input: CreateSavingsGoalInput,
 ): Promise<{ id: string }> {
   if (input.accountId) {
     await assertAccountInWorkspace(workspaceId, input.accountId);
+  }
+  if (input.recurringRuleId) {
+    await assertExpenseRuleInWorkspace(workspaceId, input.recurringRuleId);
   }
 
   const db = getDb();
@@ -343,6 +388,7 @@ export async function createSavingsGoal(
       name: input.name,
       mode: input.mode,
       accountId: input.accountId,
+      recurringRuleId: input.recurringRuleId,
       targetAmountCents: assertMinorUnits(input.targetAmountCents),
       earmarkedCents: input.mode === 'virtual' ? assertMinorUnits(input.earmarkedCents) : 0,
       monthlyContributionCents: input.monthlyContributionCents,
@@ -375,6 +421,8 @@ export async function updateSavingsGoal(
     const nextMode = input.mode ?? existing.mode;
     const nextAccountId =
       input.accountId !== undefined ? input.accountId : existing.accountId;
+    const nextRecurringRuleId =
+      input.recurringRuleId !== undefined ? input.recurringRuleId : existing.recurringRuleId;
 
     if (nextMode === 'linked' && !nextAccountId) {
       throw new LedgerError('Linked goals require an account', 400);
@@ -387,6 +435,21 @@ export async function updateSavingsGoal(
         .limit(1);
       if (!acc) {
         throw new LedgerError('Account not found in active workspace', 404);
+      }
+    }
+    if (nextRecurringRuleId && nextRecurringRuleId !== existing.recurringRuleId) {
+      const [rule] = await tx
+        .select({ id: recurringRules.id, kind: recurringRules.kind })
+        .from(recurringRules)
+        .where(
+          and(eq(recurringRules.id, nextRecurringRuleId), eq(recurringRules.workspaceId, workspaceId)),
+        )
+        .limit(1);
+      if (!rule) {
+        throw new LedgerError('Recurring rule not found in active workspace', 404);
+      }
+      if (rule.kind !== 'expense') {
+        throw new LedgerError('Only recurring expenses/subscriptions can be linked to a goal', 400);
       }
     }
 
@@ -412,6 +475,7 @@ export async function updateSavingsGoal(
         name: input.name ?? existing.name,
         mode: nextMode,
         accountId: nextAccountId,
+        recurringRuleId: nextRecurringRuleId,
         targetAmountCents:
           input.targetAmountCents !== undefined
             ? assertMinorUnits(input.targetAmountCents)

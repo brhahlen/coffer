@@ -9,6 +9,7 @@ import {
   currentYearMonth,
   isYearMonth,
   monthDateRange,
+  resolveGoalWithLinkedRule,
   type BudgetCategoryInput,
   type BudgetRuleInput,
   type SafeToSpendAccountInput,
@@ -335,6 +336,44 @@ describe('computeSavingsGoalProgress & account allocations', () => {
     expect(sav.activeVirtualGoalCount).toBe(2);
     expect(map.get('acc-check')!.earmarkedGoalsCents).toBe(0);
     expect(map.get('acc-check')!.freeBalanceCents).toBe(200000);
+  });
+
+  it('live-syncs target amount, due date, and fallback monthly pace from an active linked subscription and falls back when cancelled', () => {
+    const active = resolveGoalWithLinkedRule(
+      { targetAmountCents: 21999, targetDate: '2027-06-01', monthlyContributionCents: null },
+      {
+        id: 'rule-1',
+        name: 'Annual Plan',
+        amountCents: 23999, // price increased on subscription
+        normalizedMonthlyCents: 2000,
+        nextDueDate: '2028-01-15', // advanced after renewal
+        status: 'active',
+      },
+    );
+    expect(active).toEqual({
+      targetAmountCents: 23999,
+      targetDate: '2028-01-15',
+      monthlyContributionCents: 2000,
+      isSyncedToRule: true,
+    });
+
+    const cancelled = resolveGoalWithLinkedRule(
+      { targetAmountCents: 21999, targetDate: '2027-06-01', monthlyContributionCents: 1833 },
+      {
+        id: 'rule-1',
+        name: 'Annual Plan',
+        amountCents: 23999,
+        normalizedMonthlyCents: 2000,
+        nextDueDate: '2028-01-15',
+        status: 'cancelled',
+      },
+    );
+    expect(cancelled).toEqual({
+      targetAmountCents: 21999,
+      targetDate: '2027-06-01',
+      monthlyContributionCents: 1833,
+      isSyncedToRule: false,
+    });
   });
 });
 
