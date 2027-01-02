@@ -15,6 +15,8 @@ export interface SidebarAccountItem {
   type: AccountType;
   currency: string;
   currentBalanceCents: number;
+  earmarkedGoalsCents?: number;
+  freeBalanceCents?: number;
 }
 
 interface AccountsSidebarProps {
@@ -74,33 +76,60 @@ function AccountsListContent({
           <ul className="space-y-0.5 pt-1" data-testid="sidebar-accounts-list">
             {accounts.map((acc) => {
               const active = activeAccountId === acc.id;
+              const earmarked = acc.earmarkedGoalsCents ?? 0;
+              const freeCents = acc.freeBalanceCents ?? acc.currentBalanceCents;
               return (
                 <li key={acc.id}>
                   <Link
                     href={`/ledger?account=${acc.id}`}
                     onClick={onNavigate}
                     data-testid={`sidebar-account-${acc.name}`}
-                    className={`flex items-center justify-between gap-2 rounded-md px-2.5 py-2 text-xs transition-colors ${
+                    className={`block rounded-md px-2.5 py-2 text-xs transition-colors ${
                       active
                         ? 'bg-emerald-50 font-semibold text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300'
                         : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                     }`}
                   >
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium">{acc.name}</span>
-                      <span className="block truncate text-[10px] text-slate-500 dark:text-slate-400">
-                        {t(`accounts.types.${acc.type}`)}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{acc.name}</span>
+                        <span className="block truncate text-[10px] text-slate-500 dark:text-slate-400">
+                          {t(`accounts.types.${acc.type}`)}
+                        </span>
                       </span>
-                    </span>
-                    <span
-                      className={`shrink-0 font-semibold tabular-nums ${
-                        acc.currentBalanceCents < 0
-                          ? 'text-rose-700 dark:text-rose-400'
-                          : 'text-slate-900 dark:text-slate-100'
-                      }`}
-                    >
-                      {formatCents(acc.currentBalanceCents, locale, acc.currency)}
-                    </span>
+                      <span
+                        className={`shrink-0 font-semibold tabular-nums ${
+                          acc.currentBalanceCents < 0
+                            ? 'text-rose-700 dark:text-rose-400'
+                            : 'text-slate-900 dark:text-slate-100'
+                        }`}
+                      >
+                        {formatCents(acc.currentBalanceCents, locale, acc.currency)}
+                      </span>
+                    </div>
+                    {earmarked > 0 && (
+                      <div
+                        data-testid={`sidebar-account-free-${acc.name}`}
+                        className="mt-1 flex items-center justify-between gap-2 border-t border-slate-100 pt-1 text-[10px] font-normal dark:border-slate-800"
+                      >
+                        <span
+                          className={
+                            freeCents < 0
+                              ? 'font-medium text-rose-700 dark:text-rose-400'
+                              : 'text-emerald-700 dark:text-emerald-400'
+                          }
+                        >
+                          {t('accountsSidebar.freeBalance', {
+                            amount: formatCents(freeCents, locale, acc.currency),
+                          })}
+                        </span>
+                        <span className="tabular-nums text-slate-500 dark:text-slate-400">
+                          {t('accountsSidebar.inGoals', {
+                            amount: formatCents(earmarked, locale, acc.currency),
+                          })}
+                        </span>
+                      </div>
+                    )}
                   </Link>
                 </li>
               );

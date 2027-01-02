@@ -17,6 +17,8 @@ interface AccountItem {
   openingBalanceCents: number;
   openingBalanceDate: string;
   currentBalanceCents: number;
+  earmarkedGoalsCents: number;
+  freeBalanceCents: number;
   isArchived: boolean;
 }
 
@@ -393,6 +395,24 @@ export function AccountsManager({
                         >
                           {formatCents(acc.currentBalanceCents, locale, acc.currency)}
                         </div>
+                        {acc.earmarkedGoalsCents > 0 && (
+                          <div
+                            data-testid={`account-free-${acc.name}`}
+                            className={`text-[11px] tabular-nums ${
+                              acc.freeBalanceCents < 0
+                                ? 'font-medium text-rose-700 dark:text-rose-400'
+                                : 'text-slate-500 dark:text-slate-400'
+                            }`}
+                          >
+                            {t('accountsSidebar.freeBalance', {
+                              amount: formatCents(acc.freeBalanceCents, locale, acc.currency),
+                            })}{' '}
+                            ·{' '}
+                            {t('accountsSidebar.inGoals', {
+                              amount: formatCents(acc.earmarkedGoalsCents, locale, acc.currency),
+                            })}
+                          </div>
+                        )}
                       </div>
 
                       {canEdit && (

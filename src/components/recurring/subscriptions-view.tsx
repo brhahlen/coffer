@@ -13,8 +13,10 @@ import {
   Plus,
   Repeat,
   SkipForward,
+  Target,
   Trash2,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -31,6 +33,15 @@ import {
   type RecurringPayeeOption,
 } from './recurring-rule-modal';
 
+export interface LinkedSubscriptionGoalSummary {
+  goalId: string;
+  goalName: string;
+  currentCents: number;
+  targetAmountCents: number;
+  percentComplete: number;
+  isReached: boolean;
+}
+
 interface SubscriptionsViewProps {
   today: string;
   activeWorkspaceId: string;
@@ -41,6 +52,7 @@ interface SubscriptionsViewProps {
   payees: RecurringPayeeOption[];
   subscriptions: RecurringRuleListItem[];
   bookSummaries: BookSubscriptionSummary[];
+  linkedGoalsByRuleId: Record<string, LinkedSubscriptionGoalSummary>;
   canEdit: boolean;
   locale: SupportedLocale;
 }
@@ -57,6 +69,7 @@ export function SubscriptionsView({
   payees,
   subscriptions,
   bookSummaries,
+  linkedGoalsByRuleId,
   canEdit,
   locale,
 }: SubscriptionsViewProps) {
@@ -674,6 +687,62 @@ export function SubscriptionsView({
                         {sub.subscription.notes}
                       </p>
                     )}
+
+                    {(() => {
+                      const linkedGoal = linkedGoalsByRuleId[sub.id];
+                      if (linkedGoal) {
+                        return (
+                          <div className="mt-1.5">
+                            <Link
+                              href="/budgets?tab=goals"
+                              data-testid={`sub-goal-badge-${sub.name}`}
+                              className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                                linkedGoal.isReached
+                                  ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                  : 'bg-sky-50 text-sky-800 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-300'
+                              }`}
+                            >
+                              <Target className="h-3 w-3" aria-hidden="true" />
+                              <span className="tabular-nums">
+                                {t('subscriptions.savedGoalBadge', {
+                                  saved: formatCents(
+                                    linkedGoal.currentCents,
+                                    locale,
+                                    sub.accountCurrency,
+                                  ),
+                                  target: formatCents(
+                                    linkedGoal.targetAmountCents,
+                                    locale,
+                                    sub.accountCurrency,
+                                  ),
+                                  percent: linkedGoal.percentComplete,
+                                })}
+                              </span>
+                            </Link>
+                          </div>
+                        );
+                      }
+                      if (
+                        canEdit &&
+                        sub.status === 'active' &&
+                        sub.kind === 'expense' &&
+                        (sub.frequency === 'yearly' || sub.frequency === 'quarterly')
+                      ) {
+                        return (
+                          <div className="mt-1.5">
+                            <Link
+                              href={`/budgets?tab=goals&fromRule=${sub.id}`}
+                              data-testid={`sub-create-goal-${sub.name}`}
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                            >
+                              <Target className="h-3 w-3" aria-hidden="true" />
+                              <span>{t('subscriptions.createSinkingFund')}</span>
+                            </Link>
+                          </div>
+                        );
+                      }
+                      return null;
+                    })()}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3">

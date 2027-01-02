@@ -7,6 +7,7 @@ import {
   Landmark,
   LayoutDashboard,
   MoreHorizontal,
+  PiggyBank,
   Repeat,
   Tags,
 } from 'lucide-react';
@@ -20,6 +21,7 @@ const DESKTOP_NAV_ITEMS = [
   { key: 'ledger', href: '/ledger', icon: BookOpen },
   { key: 'calendar', href: '/calendar', icon: CalendarDays },
   { key: 'subscriptions', href: '/subscriptions', icon: Repeat },
+  { key: 'budgets', href: '/budgets', icon: PiggyBank },
   { key: 'accounts', href: '/accounts', icon: Landmark },
   { key: 'categories', href: '/organize', icon: Tags },
   { key: 'workspaces', href: '/books', icon: FolderKanban },
@@ -33,6 +35,7 @@ const MOBILE_PRIMARY_ITEMS = [
 ] as const;
 
 const MOBILE_MANAGE_ITEMS = [
+  { key: 'budgets', href: '/budgets', icon: PiggyBank },
   { key: 'accounts', href: '/accounts', icon: Landmark },
   { key: 'categories', href: '/organize', icon: Tags },
   { key: 'workspaces', href: '/books', icon: FolderKanban },

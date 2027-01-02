@@ -51,6 +51,9 @@ export type RecurrenceFrequency = (typeof RECURRENCE_FREQUENCIES)[number];
 export const RECURRING_STATUSES = ['active', 'paused', 'cancelled'] as const;
 export type RecurringStatus = (typeof RECURRING_STATUSES)[number];
 
+export const SAVINGS_GOAL_MODES = ['linked', 'virtual'] as const;
+export type SavingsGoalMode = (typeof SAVINGS_GOAL_MODES)[number];
+
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
   oidcSubject: text('oidc_subject').notNull().unique(),
@@ -309,6 +312,61 @@ export const transactionTags = pgTable(
   ],
 );
 
+export const budgets = pgTable(
+  'budgets',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    categoryId: uuid('category_id')
+      .notNull()
+      .references(() => categories.id, { onDelete: 'cascade' }),
+    effectiveMonth: char('effective_month', { length: 7 }).notNull(),
+    amountCents: minorUnits('amount_cents').notNull(),
+    rollover: boolean('rollover').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('budgets_workspace_category_month_uidx').on(
+      table.workspaceId,
+      table.categoryId,
+      table.effectiveMonth,
+    ),
+    index('budgets_workspace_month_idx').on(table.workspaceId, table.effectiveMonth),
+  ],
+);
+
+export const savingsGoals = pgTable(
+  'savings_goals',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    mode: text('mode').$type<SavingsGoalMode>().notNull().default('virtual'),
+    accountId: uuid('account_id').references(() => accounts.id, { onDelete: 'set null' }),
+    recurringRuleId: uuid('recurring_rule_id').references(() => recurringRules.id, {
+      onDelete: 'set null',
+    }),
+    targetAmountCents: minorUnits('target_amount_cents').notNull(),
+    earmarkedCents: minorUnits('earmarked_cents').notNull().default(0),
+    monthlyContributionCents: minorUnits('monthly_contribution_cents'),
+    targetDate: date('target_date', { mode: 'string' }),
+    notes: text('notes'),
+    isArchived: boolean('is_archived').notNull().default(false),
+    sortOrder: integer('sort_order').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('savings_goals_workspace_idx').on(table.workspaceId, table.isArchived, table.sortOrder),
+    index('savings_goals_recurring_rule_idx').on(table.recurringRuleId),
+  ],
+);
+
 export type User = typeof users.$inferSelect;
 export type Workspace = typeof workspaces.$inferSelect;
 export type WorkspaceMember = typeof workspaceMembers.$inferSelect;
@@ -322,3 +380,5 @@ export type TransactionTag = typeof transactionTags.$inferSelect;
 export type RecurringRule = typeof recurringRules.$inferSelect;
 export type RecurringRuleSplit = typeof recurringRuleSplits.$inferSelect;
 export type SubscriptionMetadata = typeof subscriptionMetadata.$inferSelect;
+export type Budget = typeof budgets.$inferSelect;
+export type SavingsGoal = typeof savingsGoals.$inferSelect;

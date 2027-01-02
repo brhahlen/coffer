@@ -6,6 +6,7 @@ import { getDb } from '@/db';
 import { categories, payees } from '@/db/schema';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { hasWorkspaceRole } from '@/lib/auth/workspace';
+import { listSavingsGoals } from '@/lib/budgets/service';
 import { listAccountsWithBalances } from '@/lib/ledger/transactions';
 import { todayIsoDate } from '@/lib/ledger/validation';
 import type { SupportedLocale } from '@/lib/money';
@@ -29,6 +30,7 @@ export default async function SubscriptionsPage() {
 
   await processDueAutoPostRules(wsId, ctx.user.id);
 
+  const today = todayIsoDate();
   const [accounts, catRows, payeeRows, subscriptions, bookSummaries] = await Promise.all([
     listAccountsWithBalances(wsId, false),
     db
@@ -41,10 +43,40 @@ export default async function SubscriptionsPage() {
     listCrossBookSubscriptionSummaries(ctx.workspaces),
   ]);
 
+  const activeGoals = await listSavingsGoals(wsId, today, {
+    includeArchived: false,
+    preloadedAccounts: accounts,
+    preloadedRules: subscriptions,
+  });
+
+  const linkedGoalsByRuleId: Record<
+    string,
+    {
+      goalId: string;
+      goalName: string;
+      currentCents: number;
+      targetAmountCents: number;
+      percentComplete: number;
+      isReached: boolean;
+    }
+  > = {};
+  for (const g of activeGoals) {
+    if (g.recurringRuleId && !linkedGoalsByRuleId[g.recurringRuleId]) {
+      linkedGoalsByRuleId[g.recurringRuleId] = {
+        goalId: g.id,
+        goalName: g.name,
+        currentCents: g.currentCents,
+        targetAmountCents: g.targetAmountCents,
+        percentComplete: g.percentComplete,
+        isReached: g.isReached,
+      };
+    }
+  }
+
   return (
     <SubscriptionsView
       key={wsId}
-      today={todayIsoDate()}
+      today={today}
       activeWorkspaceId={wsId}
       activeWorkspaceName={ctx.activeWorkspace.name}
       workspaceCurrency={ctx.activeWorkspace.currency}
@@ -67,6 +99,7 @@ export default async function SubscriptionsPage() {
       }))}
       subscriptions={subscriptions}
       bookSummaries={bookSummaries}
+      linkedGoalsByRuleId={linkedGoalsByRuleId}
       canEdit={hasWorkspaceRole(ctx.activeWorkspace.role, 'editor')}
       locale={locale}
     />
