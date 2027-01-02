@@ -280,7 +280,28 @@ test.describe('Coffer Phase 3 — Budgets, Sinking-Fund Savings Goals & Safe-to-
     ]);
     await page.keyboard.press('Escape');
 
-    // 12. Viewer RBAC: invite Sam as viewer, switch to Sam -> read-only UI & 403 on write APIs
+    // 12. Viewer RBAC: ensure Sam exists in users table, invite Sam as viewer, switch to Sam -> read-only UI & 403 on write APIs
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/api/auth/dev-switch') && r.ok()),
+      page.getByTestId('dev-switch-sam').click(),
+    ]);
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/api/auth/dev-switch') && r.ok()),
+      page.getByTestId('dev-switch-alex').click(),
+    ]);
+    const alexSwitcher = page.getByTestId('workspace-switcher');
+    const alexBookId = await alexSwitcher
+      .locator('option', { hasText: bookName })
+      .first()
+      .getAttribute('value');
+    expect(alexBookId).toBeTruthy();
+    if ((await alexSwitcher.inputValue()) !== alexBookId) {
+      await Promise.all([
+        page.waitForResponse((r) => r.url().includes('/api/workspaces/active') && r.ok()),
+        alexSwitcher.selectOption(alexBookId!),
+      ]);
+    }
+
     await page.goto('/books');
     await page.getByPlaceholder('member@example.com').fill('sam@coffer.local');
     await Promise.all([
